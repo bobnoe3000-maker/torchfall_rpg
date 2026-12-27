@@ -17,6 +17,9 @@ Static site, no build step. Serve the folder and open it:
 - Tap open ground to send all troops there to hold, or to drop reserves on that spot. Tap a squad first to order only that squad.
 - **Hold** keeps troops at the front line. **Advance** sends them at the next nest. **Move** picks a waypoint.
 - Break a nest and a supply lander comes down, opening new gun pits and ore. Lose one and everything past it is cut off.
+- Turrets go up to Mk IV. At Mk III you pick one of two specialities, such as Gatling or Railbolt for the Sentinel.
+- The further out you are, the closer together the swarms come and the more of them tunnel under the line. They pick your weakest sector, and burrows left open grow. Tap the red alert to jump there; bars under the lane strip show how well each sector is defended.
+- Tap a lander and press **Fortify** to upgrade every turret in its sector that has a simple next step.
 - Extractors fill with alloy or flux; haulers bring it home for supply now and upgrades later.
 - Drag to look along the lane, pinch to zoom, or use the lane strip to jump.
 - Keyboard: 1 to 6 send troops, space toggles Hold and Advance, arrows move the view, P pauses.
@@ -31,6 +34,6 @@ The campaign is 5 planets with 3 missions each. Progress is saved in the browser
 - `js/core/`: campaign save and synthesised audio
 - `js/gfx/`: renderer and post chain, terrain, effects, procedural models, the three 3D views
 - `js/ui/`: in-battle HUD and menu screens
-- `tools/balance.mjs`: a bot that plays the campaign headlessly, `node tools/balance.mjs`
+- `tools/balance.mjs`: a bot that plays the campaign headlessly, `node tools/balance.mjs`. Options for single missions are at the top of the file
 
 Three.js (MIT) is vendored in `vendor/`. The Barlow font is under the SIL Open Font License.

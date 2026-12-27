@@ -44,24 +44,24 @@ export function terrain(lane,pal,glow,opt={}){
       float mud=smoothstep(4.6,3.,au+(n2.g-.5)*2.2)*(1.-sl);col=mix(col,col*vec3(.55,.5,.46),mud*.75);
       float rut=smoothstep(.55,.1,abs(abs(au-.1)-1.75)+(n3.g-.5)*.25);col*=1.-rut*mud*(.28+.22*step(.5,fract(vL.x*2.2)));
       vec2 sb=vec2(fract(vL.x/2.6),fract((vL.y+3.3)/2.2));float jn=smoothstep(.035,.0,min(min(sb.x,1.-sb.x)*1.2,min(sb.y,1.-sb.y)));float hs=fract(sin(dot(floor(vec2(vL.x/2.6,(vL.y+3.3)/2.2)),vec2(12.99,78.23)))*4375.5);
-      float slab=hold*step(au,3.3)*smoothstep(.3,.42,hs*.55+n2.g*.5);vec3 crete=vec3(.17,.165,.155)*(.55+n3.g*.7+n4.g*.35)*(.82+hs*.35);crete*=1.-jn*.75;crete*=1.-smoothstep(.09,.0,n3.b)*.5;crete=mix(crete,crete*vec3(.7,.6,.5),rut*.8);
+      float slab=hold*step(au,3.3)*smoothstep(.46,.56,hs*.1+n2.g*.62+n3.g*.34+n4.g*.1-.12*smoothstep(1.8,3.3,au));vec3 crete=vec3(.125,.118,.108)*(.55+n3.g*.7+n4.g*.35)*(.82+hs*.35);crete*=1.-jn*.75;crete*=1.-smoothstep(.05,.0,n3.b)*.4*smoothstep(.45,.6,n1.r+n2.g*.3);crete=mix(crete,crete*vec3(.75,.66,.55),smoothstep(.45,.75,n2.r)*.6);crete=mix(crete,crete*vec3(.7,.6,.5),rut*.8);
       col=mix(col,crete,slab*.9);
       float hz=hold*smoothstep(.16,.12,abs(au-3.02))*slab*step(.42,n4.g+n2.g*.3);col=mix(col,vec3(.3,.2,.05),hz*.75*step(.5,fract(vL.x*.9)));
       // craters and old burns
       float cr=smoothstep(.34,.12,n1.a)*(1.-sl);col*=1.-cr*.5*(1.-inf);
       // ground the Thrum own: a living mat of hide and sinew
-      float cord=smoothstep(.22,.03,n2.b),fine=smoothstep(.16,.02,n3.b);
+      float vp=smoothstep(.42,.62,n1.g*.6+n1.r*.5+(n3.g-.5)*.3);float cord=smoothstep(.17,.03,n2.b+(n4.g-.5)*.12)*vp,fine=smoothstep(.14,.02,n3.b);
       float pulse=.5+.5*sin(t*1.3+n1.r*22.-vL.x*.16);
-      vec3 skin=mix(cSkin*.32,cSkin*.8,n2.a*.6+n4.g*.35);skin=mix(skin,cSkin*1.25+vec3(.03,.02,.015),cord*.6);skin=mix(skin,skin*.5,fine*(1.-cord)*.7);skin*=.7+n3.g*.55;
+      vec3 skin=mix(cSkin*.32,cSkin*.8,n2.a*.6+n4.g*.35);skin=mix(skin,cSkin*1.25+vec3(.03,.02,.015),cord*.6);skin=mix(skin,skin*.5,fine*(1.-cord)*.7);skin*=.62+n3.g*.5+n4.g*.22;skin*=mix(.8,1.,smoothstep(.0,.2,n4.b));
       col=mix(col,skin,inf*.94*(1.-sl*.35));gCord=cord;
-      gEm=cGlow*smoothstep(.05,.0,n2.b)*smoothstep(.45,.75,n1.g+.1)*inf*(1.-sl)*(.05+.22*pulse*pulse);
+      gEm=cGlow*smoothstep(.05,.0,n2.b)*vp*smoothstep(.45,.75,n1.g+.1)*inf*(1.-sl)*(.05+.22*pulse*pulse);
       float edge=inf*(1.-inf)*4.;col*=1.-edge*.45;
       gEm+=cUs*hold*over*.12*step(.5,fract(vL.x*.25-t))*smoothstep(.2,.1,abs(au-3.02));
       gEm+=vec3(1.,.24,.03)*lava*smoothstep(.07,.0,n1.b)*smoothstep(8.5,11.,au)*(1.-sl)*(.9+sin(t+n1.r*20.)*.35);
       diffuseColor.rgb=col;gBx=inf;`)
-      .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(roughness,.34+.3*(1.-gCord),gBx);')
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(roughness,.56+.22*(1.-gCord),gBx);')
       .replace('#include <normal_fragment_maps>',`{float e=.35,k=.047;vec2 q=vW.xz*k+.3;float h0=n2.g,hx=texture2D(nz,q+vec2(e*k,0.)).g,hz=texture2D(nz,q+vec2(0.,e*k)).g;float g0=n3.g,gx=texture2D(nz,(vW.xz+vec2(.12,0.))*.19).g,gz=texture2D(nz,(vW.xz+vec2(0.,.12))*.19).g;
-        float c0=smoothstep(.3,.0,n2.b),cx=smoothstep(.3,.0,texture2D(nz,q+vec2(e*k*.6,0.)).b),cz=smoothstep(.3,.0,texture2D(nz,q+vec2(0.,e*k*.6)).b);vec3 b=vec3((h0-hx)*2.4+(g0-gx)*1.3,0.,(h0-hz)*2.4+(g0-gz)*1.3)*(1.+sl)+vec3(c0-cx,0.,c0-cz)*gBx*1.6;normal=normalize(normal+(viewMatrix*vec4(b,0.)).xyz);}`)
+        float c0=smoothstep(.3,.0,n2.b),cx=smoothstep(.3,.0,texture2D(nz,q+vec2(e*k*.6,0.)).b),cz=smoothstep(.3,.0,texture2D(nz,q+vec2(0.,e*k*.6)).b);vec3 b=vec3((h0-hx)*2.4+(g0-gx)*1.3,0.,(h0-hz)*2.4+(g0-gz)*1.3)*(1.+sl)+vec3(c0-cx,0.,c0-cz)*gBx*(.35+gCord);normal=normalize(normal+(viewMatrix*vec4(b,0.)).xyz);}`)
       .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=gEm;');
   };
   const mesh=new T.Mesh(g,m);mesh.receiveShadow=true;mesh.frustumCulled=false;return {mesh,u};

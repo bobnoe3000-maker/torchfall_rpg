@@ -36,6 +36,11 @@ const S={
   build:v=>{tone('sine',220,440,.16,.12*v);tone('sine',330,880,.26,.1*v,{at:.1,w:1});noise(.25,.13*v,2400,300,{at:.02});},
   upgrade:v=>{[440,660,990].forEach((f,i)=>tone('triangle',f,f*1.01,.28,.12*v,{at:i*.07,w:1}));},
   sell:v=>{tone('triangle',500,190,.25,.1*v);},beam:v=>{tone('sine',240,960,1.6,.1*v,{a:.5,w:1});noise(1.8,.09*v,900,5000,{ty:'bandpass',a:.8});},
+  rail:v=>{noise(.22,.2*v,7000,900,{ty:'bandpass',w:1});tone('sawtooth',2100,180,.2,.07*v);tone('sine',150,46,.22,.3*v);},
+  flame:v=>{noise(.32,.13*v,700,1500,{ty:'bandpass',q:.7,a:.05});noise(.3,.08*v,260,130);},
+  flak:v=>{noise(.2,.32*v,2600,240);tone('sine',170,48,.2,.34*v);},
+  missile:v=>{for(let i=0;i<4;i++)noise(.5,.13*v,900,3600,{ty:'bandpass',q:1.2,a:.06,at:i*.08,w:1});},
+  rumble:v=>{noise(2.2,.34*v,130,70,{a:.7,w:1});tone('sine',38,30,2.2,.3*v,{a:.6});},
   capture:v=>{[220,330,440,660].forEach((f,i)=>tone('sawtooth',f,f,.9,.06*v,{at:i*.05,w:1}));noise(.8,.36*v,1200,60,{w:1});tone('sine',90,30,.7,.5*v);},
   alarm:v=>{for(let i=0;i<3;i++)tone('square',480,350,.2,.07*v,{at:i*.26,w:1});},
   roar:v=>{tone('sawtooth',96,44,1.3,.17*v,{a:.15,w:1});tone('sawtooth',101,41,1.4,.15*v,{a:.2,w:1});noise(1.2,.16*v,500,130,{ty:'bandpass',q:1.6,a:.2,w:1});},
@@ -45,5 +50,5 @@ const S={
   tap:v=>tone('triangle',720,520,.05,.09*v),no:v=>tone('square',170,130,.14,.06*v),
   win:v=>{[262,330,392,523,659,784].forEach((f,i)=>tone('sawtooth',f,f,1.6,.05*v,{at:i*.11,w:1}));tone('sine',65,65,2.2,.3*v);},lose:v=>{[220,207,165,110].forEach((f,i)=>tone('sawtooth',f,f*.98,1.3,.07*v,{at:i*.24,w:1}));},
 };
-const gap={gun:.045,bite:.06,die:.04,acid:.07,arc:.06,cryo:.2,boom:.05};
+const gap={gun:.045,bite:.06,die:.04,acid:.07,arc:.06,cryo:.2,boom:.05,flame:.13,flak:.07};
 export function sfx(k,v=1){if(!C||!M.opts.sound||!S[k])return;const t=C.currentTime;if(t-(last[k]||-9)<(gap[k]||.03))return;last[k]=t;try{S[k](v);}catch(e){}}

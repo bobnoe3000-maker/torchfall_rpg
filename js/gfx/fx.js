@@ -16,20 +16,23 @@ const alpha={transparent:true,depthWrite:false,toneMapped:false};
 export class Fx{
   constructor(scene){
     this.t=0;const u=this.u={t:{value:0},nz:{value:noiseTex()},gy:{value:-1e6}}; // gy: ground height, so big puffs fade out where they meet it
-    const SV=`attribute vec3 aP,aV;attribute vec4 aT,aC;uniform float t;varying vec2 v;varying vec4 c;varying float k,kd,sd,wy,kw;
-      void main(){float a=t-aT.x;k=a/aT.y;kd=aC.w;sd=fract(aT.x*7.31+aP.x);v=position.xy;c=vec4(aC.rgb,1.);
+    const SV=`attribute vec3 aP,aV;attribute vec4 aT,aC;uniform float t;varying vec2 v;varying vec4 c;varying float k,kd,sd,wy,kw,lt;
+      void main(){lt=0.;float a=t-aT.x;k=a/aT.y;kd=aC.w;sd=fract(aT.x*7.31+aP.x);v=position.xy;c=vec4(aC.rgb,1.);
       if(k<0.||k>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
       float dr=kd>1.5?1.6:kd>.5?1.4:2.6;vec3 p=aP+aV*(1.-exp(-dr*a))/dr;if(kd>1.5)p.y=max(.05,p.y-7.*a*a);else if(kd<.5)p.y-=.6*a*a;
       float s=mix(aT.z,aT.w,kd>.5&&kd<1.5?sqrt(k):k);vec4 m=viewMatrix*vec4(p,1.);
       if(kd>1.5){vec3 w=aV*exp(-dr*a);w.y-=14.*a;vec2 d=(viewMatrix*vec4(w,0.)).xy;float l=length(d)+.001;d/=l;m.xy+=d*position.y*s*(1.+l*.22)+vec2(d.y,-d.x)*position.x*s*.42;}
-      else{float r=sd*6.28+a*(sd-.5)*1.5;vec2 o=mat2(cos(r),sin(r),-sin(r),cos(r))*position.xy*s;m.xy+=o;p.y+=o.x*viewMatrix[1][0]+o.y*viewMatrix[1][1];}wy=p.y;kw=s;
+      else{float r=sd*6.28+a*(sd-.5)*1.5;vec2 o=mat2(cos(r),sin(r),-sin(r),cos(r))*position.xy*s;m.xy+=o;p.y+=o.x*viewMatrix[1][0]+o.y*viewMatrix[1][1];lt=(cos(r)*position.y-sin(r)*position.x);}wy=p.y;kw=s;
       gl_Position=projectionMatrix*m;}`;
-    const SF=`uniform sampler2D nz;varying vec2 v;varying vec4 c;varying float k,kd,sd,wy,kw;uniform float gy;void main(){float r=dot(v,v);if(r>1.)discard;float a;
-      if(kd>.5&&kd<1.5){float n=texture2D(nz,v*.22+sd+k*.05).g;a=smoothstep(1.,.1,r+ (n-.5)*1.1)*(1.-k)*(smoothstep(0.,.12,k))*.62*smoothstep(gy,gy+kw*(.7+sd*.9)+.05,wy);gl_FragColor=vec4(c.rgb*(.55+n*.9),a);}
+    const SF=`uniform sampler2D nz;varying vec2 v;varying vec4 c;varying float k,kd,sd,wy,kw,lt;uniform float gy;void main(){float r=dot(v,v);if(r>1.)discard;float a;
+      if(kd>1.15&&kd<1.5){ // fire: eats itself away from the edge in, white-hot to soot
+        float n=texture2D(nz,v*.26+sd+vec2(0.,-k*.22)).g*.65+texture2D(nz,v*.6+sd*3.-k*.3).g*.45,d=n*1.25-r*.75-k*.62;a=smoothstep(.02,.2,d)*smoothstep(1.,.75,k)*smoothstep(gy,gy+kw*.5+.05,wy);float h=clamp(d*1.7+.42-k*1.05,0.,1.);
+        vec3 f=mix(vec3(.05,.042,.036),vec3(1.1,.16,.02),smoothstep(.04,.3,h));f=mix(f,vec3(2.3,.78,.14),smoothstep(.3,.6,h));f=mix(f,vec3(3.4,2.3,1.1),smoothstep(.6,.95,h));gl_FragColor=vec4(f*c.rgb,a*.92);return;}
+      if(kd>.5&&kd<1.5){float n=texture2D(nz,v*.22+sd+k*.05).g;a=smoothstep(1.,.1,r+ (n-.5)*1.1)*(1.-k)*(smoothstep(0.,.12,k))*.62*smoothstep(gy,gy+kw*(.7+sd*.9)+.05,wy);gl_FragColor=vec4(c.rgb*(.5+n*.8)*(1.+.42*lt*(1.-r*.4)),a);}
       else{a=kd>1.5?(1.-r)*(1.-r):exp(-r*4.5)-.011;a*=(1.-k)*(1.-k);gl_FragColor=vec4(c.rgb*a*(1.+2.*(1.-r)),a);}}`;
     const L={aP:3,aV:3,aT:4,aC:4};
     this.add=new Ring(2600,L,new T.ShaderMaterial({vertexShader:SV,fragmentShader:SF,uniforms:u,...add}),12);
-    this.smk=new Ring(900,L,new T.ShaderMaterial({vertexShader:SV,fragmentShader:SF,uniforms:u,...alpha}),10);
+    this.smk=new Ring(1300,L,new T.ShaderMaterial({vertexShader:SV,fragmentShader:SF,uniforms:u,...alpha}),10);
     /* beams, bolts and shells. mode: 0 beam, 1 bolt, 2 lobbed shell */
     this.beam=new Ring(900,{aA:3,aB:3,aT:4,aC:4},new T.ShaderMaterial({uniforms:u,...add,vertexShader:`attribute vec3 aA,aB;attribute vec4 aT,aC;uniform float t;varying vec2 v;varying vec3 c;varying float k,md;
       vec3 at(float q){vec3 p=mix(aA,aB,q);p.y+=aT.w*4.*q*(1.-q);return p;}
@@ -51,6 +54,7 @@ export class Fx{
   glow(p,v,life,s0,s1,c,k=1){this.add.put([p[0],p[1],p[2],v[0],v[1],v[2],this.t,life,s0,s1,c[0]*k,c[1]*k,c[2]*k,0]);}
   spark(p,v,life,s,c,k=2){this.add.put([p[0],p[1],p[2],v[0],v[1],v[2],this.t,life,s,s*.4,c[0]*k,c[1]*k,c[2]*k,2]);}
   smoke(p,v,life,s0,s1,c){this.smk.put([p[0],p[1],p[2],v[0],v[1],v[2],this.t,life,s0,s1,c[0],c[1],c[2],1]);}
+  fire(p,v,life,s0,s1,k=1){this.smk.put([p[0],p[1],p[2],v[0],v[1],v[2],this.t,life,s0,s1,k,k,k,1.3]);}
   line(a,b,life,w,c,k=1){this.beam.put([...a,...b,this.t,life,0,0,c[0]*k,c[1]*k,c[2]*k,w]);}
   bolt(a,b,dur,w,c,k=1,arc=0){this.beam.put([...a,...b,this.t,dur,arc?2:1,arc,c[0]*k,c[1]*k,c[2]*k,w]);}
   wave(p,r,life,c,k=1){this.gnd.put([p[0],p[1]+.15,p[2],this.t,life,.2,r,c[0]*k,c[1]*k,c[2]*k,0]);}
@@ -64,8 +68,9 @@ export class Fx{
   }
   burst(p,n,sp,c,k=2,up=1,s=.13){for(let i=0;i<n;i++){const a=Math.random()*6.283,e=Math.random(),v=sp*(.4+Math.random()*.8);this.spark(p,[Math.cos(a)*v,(.3+e)*v*up,Math.sin(a)*v],.3+Math.random()*.5,s*(.7+Math.random()*.7),c,k);}}
   explode(p,r,hot,cold,smoke){
-    this.glow(p,[0,0,0],.1,r*1.2,r*1.7,[1,.86,.6],2);this.glow(p,[0,.5,0],.34,r*.7,r*1.3,hot,1.5);
-    for(let i=0;i<5+r*2;i++){const a=Math.random()*6.283,v=r*(.6+Math.random()*1.4);this.glow([p[0]+Math.cos(a)*r*.3,p[1]+Math.random()*r*.3,p[2]+Math.sin(a)*r*.3],[Math.cos(a)*v,Math.random()*v*1.2,Math.sin(a)*v],.25+Math.random()*.35,r*.42,r*.1,i%2?hot:cold,1.7);}
+    const fire=hot[0]>.8&&hot[2]<.4;this.glow(p,[0,0,0],.1,r*1.2,r*1.7,[1,.86,.6],2);this.glow(p,[0,.5,0],.34,r*.7,r*1.3,hot,fire?.8:1.5);
+    if(fire)for(let i=0;i<4+r*2.6;i++){const a=Math.random()*6.283,v=r*(.5+Math.random()*1.9);this.fire([p[0]+Math.cos(a)*r*.2,p[1]+Math.random()*r*.3,p[2]+Math.sin(a)*r*.2],[Math.cos(a)*v,(.3+Math.random())*v*.9,Math.sin(a)*v],.45+Math.random()*.5,r*.4,r*(.75+Math.random()*.4));}
+    for(let i=0;i<(fire?2+r:5+r*2);i++){const a=Math.random()*6.283,v=r*(.6+Math.random()*1.4);this.glow([p[0]+Math.cos(a)*r*.3,p[1]+Math.random()*r*.3,p[2]+Math.sin(a)*r*.3],[Math.cos(a)*v,Math.random()*v*1.2,Math.sin(a)*v],.25+Math.random()*.35,r*.42,r*.1,i%2?hot:cold,1.7);}
     this.burst(p,6+r*5|0,r*4.5,hot,2.4,1.3,.09);this.wave(p,r*1.7,.4,[.7,.6,.5],1);
     if(smoke){for(let i=0;i<5+r*1.5;i++){const a=Math.random()*6.283,v=r*.6*Math.random();this.smoke([p[0]+Math.cos(a)*v,p[1]+.3,p[2]+Math.sin(a)*v],[Math.cos(a)*v,.8+Math.random()*1.6,Math.sin(a)*v],1.5+Math.random()*1.7,r*.45,r*1.6,smoke);}}
   }
@@ -86,8 +91,8 @@ export class Marks{
         if(d.x<.5){float q=max(step(abs(v.x),.045)*step(abs(v.y),.3),step(abs(v.y),.045)*step(abs(v.x),.3));a+=q*(.45+.6*d.y);}
         else{vec2 p=abs(v);float dm=p.x+p.y*.8;a+=smoothstep(.05,.0,abs(dm-.36))+smoothstep(.36,.1,dm)*.4*pu;}
         a+=d.y*smoothstep(.05,.0,abs(h-fract(t*.7)*.86))*.5;}
-      else if(d.x<1.5){if(r>1.)discard;a=smoothstep(.022,.004,abs(r-.985))*.9+smoothstep(.55,1.,r)*.07+step(.5,fract(atan(v.y,v.x)*11.46+t*.6))*smoothstep(.02,.0,abs(r-.955))*.5;}
-      else{float w=fract(v.x*d.y-t*0.+abs(v.y)*1.-0.);a=0.;float y=fract((v.y*.5+.5)*3.-t*1.3+abs(v.x)*.55);a=smoothstep(.0,.25,y)*smoothstep(.55,.3,y)*smoothstep(1.,.55,abs(v.x));a*=smoothstep(1.,.5,abs(v.y));}
+      else if(d.x<1.5){if(r>1.)discard;a=smoothstep(.013,.003,abs(r-.988))*.9+smoothstep(.55,1.,r)*.07+step(.5,fract(atan(v.y,v.x)*11.46+t*.6))*smoothstep(.02,.0,abs(r-.955))*.5;}
+      else{float q=fract(v.x*7.+.5),ax=abs(q-.5)*2.;a=smoothstep(.7,.62,ax)*smoothstep(.11,.07,abs(v.y+.35))+smoothstep(.1,.05,abs(v.y-.25-.5*(1.-ax*1.6)*.7))*step(ax,.62)*(.35+.65*step(.5,fract(t*.8-abs(v.x)*.6)));a*=smoothstep(1.,.75,abs(v.x));}
       gl_FragColor=vec4(c.rgb*c.a*a,1.);}`}));
     this.mesh.frustumCulled=false;this.mesh.renderOrder=5;scene.add(this.mesh);
     const h=quad();this.hn=0;this.hm=160;this.h=new Float32Array(this.hm*7);this.hb=new T.InstancedInterleavedBuffer(this.h,7,1);this.hb.setUsage(T.DynamicDrawUsage);

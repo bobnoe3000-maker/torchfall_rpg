@@ -1,7 +1,8 @@
 /* Hard-surface and organic model kit: parts are merged into one geometry whose
    vertices carry colour, glow, metalness and a tiny rig, so a whole army is a few draw calls. */
 import {T,clock,lin,noiseTex} from './engine.js';
-/* rig types: 0 fixed · 1 leg (weight = towards foot) · 2 aims · 3 aims + recoils · 4 wing · 5 breathes · 6 spins */
+/* rig types: 0 fixed · 1 leg (weight = towards foot) · 2 aims · 3 aims + recoils · 4 wing · 5 breathes · 6 spins
+   for 0, 2, 3 and 6 the second number gates the part: 2-4 needs that Mk, 10 or 20 needs that specialisation */
 const V=(a)=>new T.Vector3(...a);
 export function cbox(w,h,d,c=.08,tx=1,tz=1){ // chamfered box, optional taper towards the top
   const P=[],F=[],E=[];c=Math.min(c,w*.45,h*.45,d*.45);
@@ -55,7 +56,7 @@ else if(rt>1.5&&rt<3.5){if(rt>2.5)transformed.z-=iA.z*aRig.z;float a=iB.x;mat2 R
 else if(rt>3.5&&rt<4.5)transformed.y+=sin(t*15.+aRig.y+iA.x)*aRig.z*wt;
 else if(rt>4.5&&rt<5.5)transformed+=normal*(.5+.5*sin(t*2.6+aRig.y))*aRig.z*wt;
 else if(rt>5.5){float a=t*aRig.z+iB.x;mat2 R=mat2(cos(a),-sin(a),sin(a),cos(a));transformed.xz=R*transformed.xz;}
-if((rt<.5||(rt>1.5&&rt<3.5)||rt>5.5)&&aRig.y>iB.z+.5)transformed*=0.;
+if(rt<.5||(rt>1.5&&rt<3.5)||rt>5.5){float sp=floor(iB.z*.1+.01),lv=iB.z-sp*10.;if(aRig.y>9.5?abs(floor(aRig.y*.1+.01)-sp)>.5:aRig.y>lv+.5)transformed*=0.;}
 transformed.y=mix(transformed.y-3.5*(1.-iA.w)*(iA.w<1.?1.:0.),transformed.y,1.);
 #ifdef USE_INSTANCING
 if(rt<.5||rt>3.5){transformed.y+=iB.y*abs(sin(iA.x))*.05;}
@@ -66,7 +67,7 @@ export function kitMat(rim,o={}){
   const m=new T.MeshStandardMaterial({vertexColors:true,roughness:o.rough??.62,metalness:1,envMapIntensity:o.env??1});
   const patch=sh=>{Object.assign(sh.uniforms,u);sh.vertexShader=VH+sh.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n'+VB+RN).replace('#include <begin_vertex>','#include <begin_vertex>\n'+RP);};
   m.onBeforeCompile=sh=>{patch(sh);
-    sh.fragmentShader='uniform vec3 rim;uniform float rk,t,org,ps;uniform sampler2D nz;varying vec2 vX;varying float vHit,vDim;varying vec3 vO,vNO;float gM,gR;vec2 gQ,gG;float h21(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5);}\n'+sh.fragmentShader
+    sh.fragmentShader='uniform vec3 rim;uniform float rk,t,org,ps;uniform sampler2D nz;varying vec2 vX;varying float vHit,vDim;varying vec3 vO,vNO;float gM,gR,gV=0.,gB=0.;vec2 gQ,gG;float h21(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5);}\n'+sh.fragmentShader
       .replace('#include <color_fragment>',`#include <color_fragment>
       {vec3 a=abs(vNO);vec2 q=a.y>a.x&&a.y>a.z?vO.xz:a.x>a.z?vO.zy:vO.xy;vec4 n1=texture2D(nz,q*.17+.13),n2=texture2D(nz,q*.63+.4);float ed=step(1.5,vX.y);gM=vX.y-2.*ed;gR=.5+.5*n1.g;gQ=q;gG=vec2(0.);
       float lit=smoothstep(.3,1.,vX.x);
@@ -77,18 +78,26 @@ export function kitMat(rim,o={}){
         vec2 rv=vec2(min(e.x,pw-e.x),min(e.y,ps-e.y))-ps*.13;float rvt=smoothstep(ps*.05,ps*.03,length(rv))*pf*step(.45,hp);
         vec2 ed2=vec2(e.x<pw*.5?-1.:1.,e.y<ps*.5?-1.:1.)*(min(e.x,pw-e.x)<min(e.y,ps-e.y)?vec2(1.,0.):vec2(0.,1.));gG=ed2*smoothstep(lw*3.6,lw*1.2,dl)*pf*-.6;
         diffuseColor.rgb*=mix(1.,.82+.34*hp,pf)*(1.-ln*.72)*(1.+rvt*.25);gR*=.86+.3*hp;
-        float wr=n2.g*.62+n1.g*.45,chip=max(smoothstep(.69,.73,wr)*step(ps,1.),ed*smoothstep(.40,.52,wr)*(ps>1.?.6:1.))*(1.-lit)*step(gM,.7);diffuseColor.rgb*=mix(.66+n1.r*.5+n2.r*.2,1.,lit);
+        float wr=n2.g*.62+n1.g*.45,chip=max(smoothstep(.76,.785,wr)*step(ps,1.)*.9,ed*smoothstep(.46,.58,wr)*(ps>1.?.6:1.))*(1.-lit)*step(gM,.7);diffuseColor.rgb*=mix(.66+n1.r*.5+n2.r*.2,1.,lit);
         diffuseColor.rgb*=1.-.35*smoothstep(ps*.2,0.,dl)*pf*n2.r;
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.33,.32),chip*.9);gM=mix(gM,.9,chip);gR=mix(gR,.36,chip);
         float rust=smoothstep(.62,.76,n1.r*.7+n2.g*.35)*(1.-lit);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.72,.5,.36),rust*.5);}
-      else{ // hide and bone: mottled, ridged, wet in the creases
-        float rg=smoothstep(.05,.35,n2.b);diffuseColor.rgb*=mix((.42+n1.r*.6+n2.g*.45)*mix(.62,1.08,rg),1.,lit*.6);gR=mix(.24,.66,rg);vec2 k=vec2(.05,0.);float h0=rg*.7+n2.g*.8;vec4 hx=texture2D(nz,(q+k)*.63+.4),hy=texture2D(nz,(q+k.yx)*.63+.4);gG=clamp(vec2(smoothstep(.05,.35,hx.b)*.7+hx.g*.8-h0,smoothstep(.05,.35,hy.b)*.7+hy.g*.8-h0)*1.5,-.8,.8)*(1.-lit*.5);}
+      else{ // three materials by colour: chitin (dark), horn (pale), and membrane (anything faintly lit)
+        float lu=dot(diffuseColor.rgb,vec3(.33)),horn=smoothstep(.2,.36,lu)*(1.-step(.05,vX.x)),memb=smoothstep(.08,.16,vX.x)*(1.-lit);
+        vec4 st=texture2D(nz,vec2(q.x*1.5,q.y*.32)+.2),fc=texture2D(nz,q*1.35+.1);
+        float cell=smoothstep(.03,.2,fc.b),seg=smoothstep(.0,.22,abs(fract(q.y*2.1+n1.g*.5)-.5)*2.);
+        vec3 hide=diffuseColor.rgb*(.5+n1.r*.55+n2.g*.35)*mix(.8,1.04,cell)*mix(.72,1.,seg);hide=mix(hide,hide*vec3(1.25,1.02,.8)+.012,smoothstep(.55,.8,n2.r)*.6);
+        vec3 hrn=diffuseColor.rgb*(.62+st.g*.6)*mix(.7,1.,smoothstep(.2,.55,n1.g));
+        float vn=smoothstep(.16,.02,n2.b);vec3 mem=diffuseColor.rgb*(.5+n1.r*.5)*(1.-vn*.55);
+        diffuseColor.rgb=mix(mix(mix(hide,hrn,horn),mem,memb),diffuseColor.rgb,lit*.6);gR=mix(mix(mix(.34,.52,cell),.62,horn),.26,memb);
+        vec2 k=vec2(.03,0.);float h0=cell*.32+seg*.5+n2.g*.5;vec4 hx=texture2D(nz,(q+k)*1.35+.1),hy=texture2D(nz,(q+k.yx)*1.35+.1);float sg=smoothstep(.0,.22,abs(fract((q.y+.03)*2.1+n1.g*.5)-.5)*2.);
+        gG=clamp(vec2(smoothstep(.03,.2,hx.b)*.32-cell*.32,smoothstep(.03,.2,hy.b)*.32-cell*.32+(sg-seg)*.5)*1.7,-.6,.6)*(1.-lit)*(1.-memb*.7)*(1.-horn*.8);gV=vn*memb;gB=memb;}
       }`)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(gR*roughness*1.35,.18,1.);')
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=gM;')
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       {vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);vec2 qx=dFdx(gQ),qy=dFdy(gQ);vec3 Tq=r1*qx.x+r2*qy.x,Bq=r1*qx.y+r2*qy.y;float iv=inversesqrt(max(max(dot(Tq,Tq),dot(Bq,Bq)),1e-12));if(dot(gG,gG)>1e-5)normal=normalize(normal-(Tq*gG.x+Bq*gG.y)*iv*sign(dot(sx,r1)));}`)
-      .replace('#include <emissivemap_fragment>',`float fr=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);totalEmissiveRadiance+=vColor.rgb*vX.x*vDim+rim*fr*rk+vec3(1.,.5,.22)*vHit*.1;`);};
+      .replace('#include <emissivemap_fragment>',`float fr=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);float nv=max(0.,dot(normal,normalize(vViewPosition)));totalEmissiveRadiance+=vColor.rgb*vX.x*vDim*mix(1.,(.15+2.1*nv*nv*nv)*(1.-gV*.75),gB)+rim*fr*rk+vec3(1.,.5,.22)*vHit*.1;`);};
   m.customProgramCacheKey=()=>'kit';
   const dm=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
   dm.onBeforeCompile=sh=>{Object.assign(sh.uniforms,u);sh.vertexShader=VH+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvec3 objectNormal=normal;\n'+VB+RP);};

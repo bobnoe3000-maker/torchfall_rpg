@@ -53,7 +53,7 @@ export function tick(now=Date.now()){
 }
 /* flatten research + levels + buildings into the numbers one operation needs */
 export function mods(){
-  const m={haulSpeed:0,yield:0,haulers:0,relayHp:0,tether:0,troopHp:0,troopDmg:0,troopSpeed:0,cd:0,towerCost:0,towerRange:0,overcharge:0,orbital:0,towerDmg:0};
+  const m={haulSpeed:0,yield:0,haulers:0,relayHp:0,tether:0,troopHp:0,troopDmg:0,troopSpeed:0,cd:0,towerCost:0,towerRange:0,overcharge:0,orbital:0,towerDmg:0,relayGun:0,tunnel:0,seismic:0};
   for(const t of TECH)if(M.tech[t.id])for(const k in t.fx)m[k]+=t.fx[k];
   m.lv={};for(const k in TROOPS)m.lv[k]=level('troops',k);for(const k in TOWERS)m.lv[k]=level('towers',k);
   m.hq=M.bld.hq;

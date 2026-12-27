@@ -53,11 +53,11 @@ export function base(host,view,first){
       const cap=Meta.reserveCap(),n=Meta.reserveCount();B.append(el(`<p>Train reserves here, then drop them anywhere in battle. ${n} of ${cap} berths used.</p>`));rows(B,'troops',TROOPS,n>=cap);
       F.className='ft foot2';const u=upBtn(k);if(lv<BUILDINGS[k].max)u.innerHTML=`Berths ${cap} → ${cap+2} ${cost(Meta.bldCost(k),M())}`;F.append(u);
     }
-    if(k==='foundry'){B.append(el('<p>These levels carry into every mission. Mk II and III are built in the field.</p>'));rows(B,'towers',TOWERS);}
+    if(k==='foundry'){B.append(el('<p>These levels carry into every mission. Mk II to IV, and the choice of speciality, are bought in the field.</p>'));rows(B,'towers',TOWERS);}
     if(k==='lab'){
       const t=el(`<div class="tree">${BRANCHES.map(b=>`<h4>${b}</h4>`).join('')}</div>`);
       if(!node)node=(TECH.find(q=>Meta.techOpen(q)&&Meta.can(Meta.techCost(q)))||TECH.find(q=>Meta.techOpen(q))||TECH[0]).id;
-      for(let q=0;q<5;q++)for(let b=0;b<3;b++){const n=TECH.find(x=>x.b===b&&x.r===q),e=el(`<button class="node ${q?'r1':''} ${M().tech[n.id]?'done':Meta.techOpen(n)?'open':''} ${node===n.id?'cur':''}">${n.n}</button>`);tap(e,()=>{node=n.id;draw();});t.append(e);}
+      for(let q=0;q<6;q++)for(let b=0;b<3;b++){const n=TECH.find(x=>x.b===b&&x.r===q),e=el(`<button class="node ${q?'r1':''} ${M().tech[n.id]?'done':Meta.techOpen(n)?'open':''} ${node===n.id?'cur':''}">${n.n}</button>`);tap(e,()=>{node=n.id;draw();});t.append(e);}
       B.append(t);const n=TECH.find(x=>x.id===node),c=Meta.techCost(n),d=el(`<div class="detail"><div><h3>${n.n}</h3><p>${n.d}</p></div>${M().tech[n.id]?'<b>Known</b>':`<button class="buy" ${Meta.techOpen(n)&&Meta.can(c)?'':'disabled'}>${Meta.techOpen(n)?'Research':'Locked'}${cost(c,M())}</button>`}</div>`);const b=$('.buy',d);if(b)tap(b,()=>{if(Meta.research(n)){node=null;done('lab');}});F.append(d);
     }
     B.scrollTop=sc;fillRes(r);
