@@ -4,8 +4,8 @@ import {kitMat} from '../gfx/build.js';
 import {TROOP,TOWER} from '../gfx/models.js';
 export const IMG={};
 export function thumbs(eng){
-  const N=192,S=new T.Scene();S.environment=envFrom(eng,'#cfe6ee','#8fa6b0','#38444c');S.environmentIntensity=.8;const k=new T.DirectionalLight('#fff4e6',3.2);k.position.set(4,7,5);S.add(k,new T.HemisphereLight('#cfe8f0','#4a555c',1));
-  const m=kitMat('#7ff5ea',{rk:.1}),rt=new T.WebGLRenderTarget(N,N,{samples:4}),cam=new T.PerspectiveCamera(24,1,.1,100),buf=new Uint8Array(N*N*4),cv=document.createElement('canvas');cv.width=cv.height=N;const x=cv.getContext('2d'),im=x.createImageData(N,N);
+  const N=192,S=new T.Scene();S.environment=envFrom(eng,'#b8b4a8','#6e6a62','#2e2a26');S.environmentIntensity=.8;const k=new T.DirectionalLight('#ffe6c0',5.5);k.position.set(4,7,5);S.add(k,new T.HemisphereLight('#b8c4cc','#4a4038',1.4));
+  const m=kitMat('#ffe0b0',{rk:.14}),rt=new T.WebGLRenderTarget(N,N,{samples:4}),cam=new T.PerspectiveCamera(24,1,.1,100),buf=new Uint8Array(N*N*4),cv=document.createElement('canvas');cv.width=cv.height=N;const x=cv.getContext('2d'),im=x.createImageData(N,N);
   const old=eng.r.getClearAlpha();eng.r.setClearColor(0,0);
   for(const [id,f] of [...Object.entries(TROOP),...Object.entries(TOWER)]){
     const g=f(),o=new T.Mesh(g,m.m);o.frustumCulled=false;o.rotation.y=id==='core'?.3:.62;S.add(o);g.computeBoundingSphere();const b=g.boundingSphere,c=b.center.clone().applyEuler(o.rotation),d=b.radius*(id==='rifle'?4.3:4.55);cam.position.set(c.x,c.y+d*.42,c.z+d*.9);cam.lookAt(c);

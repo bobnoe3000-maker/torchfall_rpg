@@ -18,7 +18,7 @@ export function options(host,extra=[],title='Options'){
 export function confirmBox(h,p,yes,f){const m=el(`<div class="modal"><div class="plate cut"><h2>${h}</h2><p>${p}</p><div class="two"><button class="btn dim cut n">Cancel</button><button class="btn cut y">${yes}</button></div></div></div>`);tap($('.n',m),()=>m.remove());tap($('.y',m),()=>{m.remove();f();});ui().append(m);}
 export function title(host){
   const old=Meta.clearedCount()>0||M().seen.base;
-  const r=el(`<div class="title on-dark"><div><h1>SALIENT</h1><p>A tower defense that goes the other way. Carry the line out to the hive and bring everything you need with you.</p></div><div class="acts"><button class="btn go cut" id="go">${old?'Continue the campaign':'Begin the landing'}</button>${old?'<button class="ghost cut" id="new">New campaign</button>':''}</div></div>`);
+  const r=el(`<div class="title on-dark"><div><h1>Salient</h1><p>A tower defense that goes the other way. Carry the line out to the hive and bring everything you need with you.</p></div><div class="acts"><button class="btn go cut" id="go">${old?'Continue the campaign':'Begin the landing'}</button>${old?'<button class="ghost cut" id="new">New campaign</button>':''}</div></div>`);
   tap($('#go',r),()=>old?host.go('base'):host.go('battle',0));if(old)tap($('#new',r),()=>confirmBox('Start over?','This erases your base, upgrades and every cleared operation on this device.','Erase it',()=>{Meta.reset();host.go('title');}));
   ui().append(r);return {root:r,frame(){},destroy(){r.remove();}};
 }

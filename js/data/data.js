@@ -26,21 +26,21 @@ export const FOES={
   herald:{n:'Herald',c:999,hp:4000,armor:6,dmg:48,rate:.75,range:12,splash:3,speed:1.5,r:2.9,fx:'acid',brood:4,boss:1},
 };
 export const PLANETS=[
-  {id:'khepri',n:'Khepri IV',sub:'The first foothold',d:'Rust canyons at the edge of Thrum space. The hives here are young and thin.',foes:['skitter','spitter'],
-    pal:{low:'#94604a',high:'#cfa27e',rock:'#5f3a34',strata:'#b57a58',sky:'#d59a70',zen:'#3b4d6b',fog:'#a87258',sun:'#ffe0b8',amb:'#7a86b0',flora:'#7dd6c4'},flora:'mesa',glow:'#ff2f62',
-    p:{a:'#8c4227',b:'#d98f55',c:'#5e2b22',atm:'#ff9a62',seed:1.3,bands:.55}},
-  {id:'vessa',n:'Vessa',sub:'The breathing forest',d:'Bioluminescent fungus hides burrows on every ridge. Wisps hunt your haulers.',foes:['skitter','spitter','wisp'],
-    pal:{low:'#1f4a4a',high:'#3f8a74',rock:'#1c2c44',strata:'#2f6070',sky:'#2d7a86',zen:'#0f1c3c',fog:'#1f5560',sun:'#c8fff0',amb:'#4a7ac0',flora:'#7dffd0'},flora:'fungus',glow:'#ff3fa8',
-    p:{a:'#143a48',b:'#3fa088',c:'#0c1c38',atm:'#66f0d8',seed:4.1,bands:.1}},
+  {id:'khepri',n:'Khepri',sub:'The first foothold',d:'Rust canyons at the edge of Thrum space. The hives here are young and thin.',foes:['skitter','spitter'],
+    pal:{low:'#5e4a38',high:'#8f7354',rock:'#41332a',strata:'#7a5a40',sky:'#8d7a62',zen:'#3a3f42',fog:'#75634f',sun:'#ffdcae',amb:'#66707a',flora:'#77704c',plate:'#a8946c',flesh:'#5a2a2c'},flora:'mesa',glow:'#e0521c',
+    p:{a:'#4e3a2c',b:'#94744f',c:'#2e241f',atm:'#a8896a',seed:1.3,bands:.55}},
+  {id:'vessa',n:'Vessa',sub:'The breathing forest',d:'Fungus as tall as watchtowers hides burrows on every ridge. Wisps hunt your haulers.',foes:['skitter','spitter','wisp'],
+    pal:{low:'#2e3524',high:'#525a38',rock:'#292b24',strata:'#474a36',sky:'#5c6a58',zen:'#1c2626',fog:'#434f42',sun:'#e6ecc4',amb:'#566a66',flora:'#8c8a4a',plate:'#55603a',flesh:'#6a4038'},flora:'fungus',glow:'#b4c02a',
+    p:{a:'#1f2a20',b:'#56603c',c:'#141c1e',atm:'#8a9a78',seed:4.1,bands:.1}},
   {id:'thole',n:'Thole',sub:'The long night',d:'Glacier world. Bursters tunnel beneath the ice and come up under your turrets.',foes:['skitter','spitter','burster','carapace'],
-    pal:{low:'#7899b6',high:'#c2d6e8',rock:'#3f5878',strata:'#7da2c4',sky:'#7fa8d8',zen:'#101a3c',fog:'#7d9fc4',sun:'#dfeaff',amb:'#6a8ad8',flora:'#a8e4ff'},flora:'ice',glow:'#ff3b7a',
-    p:{a:'#7da4c8',b:'#f2faff',c:'#3c5c86',atm:'#a8d4ff',seed:7.7,bands:.2}},
+    pal:{low:'#66707a',high:'#a9b1b6',rock:'#363c44',strata:'#5c666e',sky:'#7c8894',zen:'#252c36',fog:'#6e7984',sun:'#e8ecf0',amb:'#66768a',flora:'#8fa4b0',plate:'#7e7c88',flesh:'#4c2c48'},flora:'ice',glow:'#9a4fc8',
+    p:{a:'#5c6872',b:'#b4bcc0',c:'#2c3640',atm:'#93a3b2',seed:7.7,bands:.2}},
   {id:'pyrrha',n:'Pyrrha',sub:'The forge world',d:'Lava-split basalt. The Thrum armour themselves in cooled stone.',foes:['skitter','spitter','wisp','burster','carapace','matron'],
-    pal:{low:'#33282c',high:'#5c4a48',rock:'#1c1518',strata:'#4a2a22',sky:'#a8401c',zen:'#1c0c14',fog:'#5c2418',sun:'#ffc08a',amb:'#6c4a5c',flora:'#ff8a2a'},flora:'basalt',glow:'#ff4a1c',
-    p:{a:'#241a1c',b:'#5a3a30',c:'#ff5a1a',atm:'#ff6a2a',seed:9.2,bands:.05,lava:1}},
+    pal:{low:'#2a2624',high:'#4a413a',rock:'#191615',strata:'#3a2822',sky:'#6c3c26',zen:'#191214',fog:'#43281e',sun:'#ffbe8a',amb:'#5a4c50',flora:'#8a4422',plate:'#3a3430',flesh:'#6a2418'},flora:'basalt',glow:'#ff6418',
+    p:{a:'#1c1818',b:'#463830',c:'#d8480e',atm:'#a8542c',seed:9.2,bands:.05,lava:1}},
   {id:'maw',n:'The Maw',sub:'Thrum homeworld',d:'There is no soil here. Everything underfoot is alive, and it knows you.',foes:['skitter','spitter','wisp','burster','carapace','matron'],
-    pal:{low:'#3c2348',high:'#7a4a78',rock:'#1e1230',strata:'#5c2f5c',sky:'#7a2c5c',zen:'#12081c',fog:'#48204c',sun:'#ffd0e8',amb:'#7a5cc0',flora:'#ff5c9c'},flora:'bone',glow:'#ff1f5a',
-    p:{a:'#2a1434',b:'#7a3a6c',c:'#ff2a62',atm:'#ff4a8c',seed:12.4,bands:.0,lava:.6}},
+    pal:{low:'#3e2628',high:'#6c4440',rock:'#241618',strata:'#543034',sky:'#63383a',zen:'#170e14',fog:'#40262a',sun:'#ffd0b4',amb:'#64525e',flora:'#8c4a42',plate:'#7a2a26',flesh:'#54304a'},flora:'bone',glow:'#d8301e',
+    p:{a:'#26161a',b:'#66403a',c:'#a82a1c',atm:'#8c4a44',seed:12.4,bands:.0,lava:.6}},
 ];
 const OPN=[['Landfall','Dry Vein','The Red Stair'],['Spore Gate','Lantern Deep','Mother Root'],['White Shelf','Glass Teeth','The Undertow'],['Cinder Road','Slag Harbor','Anvil Heart'],['First Skin','The Gullet','The Thrum']];
 export const OPS=PLANETS.flatMap((p,pi)=>[0,1,2].map(o=>({

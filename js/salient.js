@@ -8,6 +8,7 @@ import * as Meta from './core/meta.js';
 import {unlock,sfx,mood} from './core/audio.js';
 import {thumbs} from './ui/thumbs.js';
 import {Hud} from './ui/hud.js';
+import {textures} from './ui/tex.js';
 import * as Scr from './ui/screens.js';
 import {el,ui,$} from './ui/dom.js';
 const canvas=document.getElementById('gl');
@@ -85,7 +86,7 @@ G.frame=frame;G.host=host;
 function boot(s){
   Meta.load();if(s&&s.v===1&&!Meta.clearedCount())Meta.adopt(s);
   try{eng=G.eng=new Engine(canvas,Meta.M.opts.quality);}catch(e){document.getElementById('boot').innerHTML='<p style="font:500 19px system-ui;letter-spacing:0;padding:24px;max-width:26em">This device could not start WebGL 2, which the game needs. Try updating the browser.</p>';return;}
-  thumbs(eng);eng.fx.fade=0;host.go('title');
+  textures();thumbs(eng);eng.fx.fade=0;host.go('title');
   const b=document.getElementById('boot');requestAnimationFrame(()=>{b.style.opacity=0;setTimeout(()=>b.remove(),650);});requestAnimationFrame(loop);
 }
 const hot=window.claude?.hot;hot?.snapshot?.(()=>Meta.M);if(hot?.ready)hot.ready(boot);else boot(hot?.data);

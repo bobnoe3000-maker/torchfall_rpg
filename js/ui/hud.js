@@ -51,7 +51,7 @@ export class Hud{
   ruin(k){const b=this.b;this.sel=this.v.sel=null;this.mode='ruin';this.foot.classList.add('has');this.rk=k;this.tray.className='tray';this.tray.innerHTML='';const s=el(`<div class="sel cut"><div><h3>Relay down</h3><p>Everything past here is cut off. Rebuild before the nest grows back.</p></div><button class="x" aria-label="Close">${ic('x')}</button><div class="b"><button class="btn cut">Rebuild relay ${ic('supply')}${BAL.rebuild}</button></div></div>`);const q=$('.btn',s);tap($('.x',s),()=>this.close());tap(q,()=>{if(b.rebuild(k))this.close();else sfx('no');});this.pay=[[q,()=>BAL.rebuild]];this.tray.append(s);}
   close(){if(this.sel)delete this.sel.ghost;this.sel=this.v.sel=null;this.pick=null;this.cards();}
   tip(h){this.tipT=5;$('.hint',this.root)?.remove();this.root.append(el(`<div class="hint cut">${h}</div>`));}
-  flash(id){const e=$('#'+id,this.root).parentElement;e.animate([{background:'#ff8aa0'},{}],{duration:350});}
+  flash(id){const e=$('#'+id,this.root).parentElement;e.animate([{background:'#a83a26'},{}],{duration:350});}
   shout(a,s,c=''){$('.shout',this.root)?.remove();const e=el(`<div class="shout ${c} on-dark" role="status"><b>${a}</b><span>${s}</span></div>`);this.root.append(e);setTimeout(()=>e.remove(),2600);}
   pop(s,u,t){const p=this.v.screen(s,u,3);if(!p.ok)return;const e=el(`<div class="pop on-dark" style="transform:translate(${p.x-20}px,${p.y}px)">${t}</div>`);this.root.append(e);setTimeout(()=>e.remove(),1200);}
   /* a tap on the field */
@@ -75,7 +75,7 @@ export class Hud{
   hints(dt){
     if(this.tipT>0){this.tipT-=dt;if(this.tipT<=0)$('.hint',this.root)?.remove();return;}
     if(!this.cb.teach)return;const b=this.b,has=c=>b.friends.some(e=>e.cls===c);
-    const H=[[()=>has('tower'),'Plant a turret','Tap a glowing pad near the Core, then pick a Sentinel.'],[()=>has('troop'),'Send troops','Tap Vanguard. Squads march to the front and hold it.'],[()=>has('extractor'),'Start the supply line','Tap the diamond pad to mine alloy. Haulers bring it home.'],[()=>b.stance==='advance'||b.front>0,'Push outward','With two or three squads up front, press Advance to break the first nest.'],[()=>b.front>0,'Break the nest','Kill it and a relay drops from orbit. Orbital Lance helps.'],[()=>b.t-(this.capT??=b.t)>9||b.front>1,'New ground, new pads','Build out here. The swarm grows the further you push.']];
+    const H=[[()=>has('tower'),'Plant a turret','Tap an empty gun pit near the Core, then pick a Sentinel.'],[()=>has('troop'),'Send troops','Tap Vanguard. Squads march to the front and hold it.'],[()=>has('extractor'),'Start the supply line','Tap the ore beside the Core to mine alloy. Haulers bring it home.'],[()=>b.stance==='advance'||b.front>0,'Push outward','With two or three squads up front, press Advance to break the first nest.'],[()=>b.front>0,'Break the nest','Kill it and a relay drops from orbit. Orbital Lance helps.'],[()=>b.t-(this.capT??=b.t)>9||b.front>1,'New ground, new gun pits','Build out here. The swarm grows the further you push.']];
     while(this.hintI<H.length&&H[this.hintI][0]()){this.hintI++;this.hk=-1;}
     if(this.hintI>=H.length){$('.hint',this.root)?.remove();this.cb.teach=false;return;}
     if(this.hk!==this.hintI){this.hk=this.hintI;$('.hint',this.root)?.remove();const h=H[this.hintI];this.root.append(el(`<div class="hint cut"><b>${h[1]}</b>${h[2]}</div>`));}
@@ -83,7 +83,7 @@ export class Hud{
   set(id,v){if(this.k[id]!==v){this.k[id]=v;$('#'+id,this.root).textContent=v;}}
   frame(dt){
     const b=this.b,r=this.root;this.set('sup',fmt(b.supply));this.set('wv',`Swarm ${Math.max(0,Math.ceil(b.waveT))}s`);this.set('th',`Threat ${b.threat.toFixed(1)}`);$('#wb',r).style.transform=`scaleX(${1-Math.max(0,b.waveT)/BAL.waveEvery})`;
-    const c=Math.max(0,b.core.hp/b.core.maxhp);this.set('cp',Math.ceil(c*100)+'%');const cb=$('#cb',r);cb.style.transform=`scaleX(${c})`;cb.style.background=c<.4?'#ff5a78':'';
+    const c=Math.max(0,b.core.hp/b.core.maxhp);this.set('cp',Math.ceil(c*100)+'%');const cb=$('#cb',r);cb.style.transform=`scaleX(${c})`;cb.style.background=c<.4?'#b5341e':'';
     if(this.mode==='cards')for(const k in this.C){const q=this.C[k],T=TROOPS[k],cd=Math.max(0,b.cds[k]||0),B=$('.card',q);B.classList.toggle('poor',b.supply<T.cost);$('.cdv',q).style.transform=`scaleY(${cd/(T.cd*(1-b.m.cd))})`;$('.s',q).textContent=cd>.2?Math.ceil(cd):'';const d=$('.drop span',q);if(d)d.textContent=b.reserves[k];}
     else{for(const [q,f] of this.pay||[]){const p=b.supply<f();if(q.classList.contains('card'))q.classList.toggle('poor',p);else q.disabled=p;}
       if(this.mode==='tower'){const e=this.sel;if(!e||e.hp<=0)this.close();else{const x=$('#tx',r);if(x){const o=e.online?'':' <b style="color:var(--thrum)">Cut off from supply.</b>';const h=e.cls==='extractor'?`${Math.floor(e.store)} stored, waiting for a hauler. Hull ${Math.ceil(e.hp)}.${o}`:`${e.heal?`Repairs ${Math.round(e.heal)}/s`:`${Math.round(e.dmg*e.rate)} damage per second`}, range ${Math.round(e.range)}. Hull ${Math.ceil(e.hp)} of ${Math.round(e.maxhp)}.${o}`;if(this.xh!==h){x.innerHTML=h;this.xh=h;}}}}
@@ -94,12 +94,12 @@ export class Hud{
   strip(){ // the whole war at a glance
     const c=this.cv,b=this.b,d=Math.min(2,devicePixelRatio||1),W=c.clientWidth,H=c.clientHeight;if(!W)return;if(c.width!==W*d||c.height!==H*d){c.width=W*d;c.height=H*d;}
     const x=c.getContext('2d'),h=W>H,L=h?W:H,T=h?H:W;x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,W,H);if(!h){x.translate(0,H);x.rotate(-Math.PI/2);} // draw along +x = outward
-    const P=s=>L*(.06+.88*s/b.len),m=T/2;x.fillStyle='rgba(12,20,25,.72)';x.fillRect(0,m-15,L,30);
-    const f=P(b.front*SEC+(b.front?12:5));x.fillStyle='rgba(79,242,222,.26)';x.fillRect(0,m-15,f,30);x.fillStyle='rgba(224,30,79,.2)';x.fillRect(f,m-15,L-f,30);
+    const P=s=>L*(.06+.88*s/b.len),m=T/2;x.fillStyle='rgba(26,22,18,.9)';x.fillRect(0,m-15,L,30);
+    const f=P(b.front*SEC+(b.front?12:5));x.fillStyle='rgba(150,128,74,.42)';x.fillRect(0,m-15,f,30);x.fillStyle='rgba(120,26,14,.42)';x.fillRect(f,m-15,L-f,30);
     x.fillStyle='rgba(255,255,255,.1)';const v=P(this.v.f.s+(h?4:4));x.fillRect(v-L*.09,m-15,L*.18,30);x.strokeStyle='rgba(255,255,255,.65)';x.lineWidth=1.5;x.strokeRect(v-L*.09,m-14,L*.18,28);
-    x.fillStyle='#ff4d72';for(const e of b.foes)if(!e.struct){x.fillRect(P(e.s)-1.2,m+e.u*1.25-1.2,e.r>1?4:2.4,e.r>1?4:2.4);}
-    for(const e of b.friends){if(e.cls==='troop'){x.fillStyle='#aefcf2';x.fillRect(P(e.s)-1.4,m+e.u*1.25-1.4,2.8,2.8);}else if(e.cls==='hauler'){x.fillStyle='#ffc370';x.fillRect(P(e.s)-1.6,m+e.u*1.25-1.6,3.2,3.2);}else if(e.cls==='tower'){x.fillStyle=e.online?'#fff':'#889';x.fillRect(P(e.s)-1.6,m+e.u*1.25-1.6,3.2,3.2);}}
-    for(const s of b.sectors){const q=P(s.s),z=s.k===b.n||!s.k?8:6;x.save();x.translate(q,m);x.rotate(Math.PI/4);x.fillStyle=s.state==='held'?'#4ff2de':s.state==='ruin'?(performance.now()%600<300?'#fff':'#7a2036'):s.state==='deploy'?'#fff':'#ff3d66';x.fillRect(-z/2-1,-z/2-1,z+2,z+2);x.restore();}
+    x.fillStyle='#e0593a';for(const e of b.foes)if(!e.struct){x.fillRect(P(e.s)-1.2,m+e.u*1.25-1.2,e.r>1?4:2.4,e.r>1?4:2.4);}
+    for(const e of b.friends){if(e.cls==='troop'){x.fillStyle='#cfdde0';x.fillRect(P(e.s)-1.4,m+e.u*1.25-1.4,2.8,2.8);}else if(e.cls==='hauler'){x.fillStyle='#e8b45a';x.fillRect(P(e.s)-1.6,m+e.u*1.25-1.6,3.2,3.2);}else if(e.cls==='tower'){x.fillStyle=e.online?'#fff':'#777';x.fillRect(P(e.s)-1.6,m+e.u*1.25-1.6,3.2,3.2);}}
+    for(const s of b.sectors){const q=P(s.s),z=s.k===b.n||!s.k?8:6;x.save();x.translate(q,m);x.rotate(Math.PI/4);x.fillStyle=s.state==='held'?'#d9b05c':s.state==='ruin'?(performance.now()%600<300?'#fff':'#5c140c'):s.state==='deploy'?'#fff':'#c23a22';x.fillRect(-z/2-1,-z/2-1,z+2,z+2);x.restore();}
   }
   destroy(){this.root.remove();}
 }

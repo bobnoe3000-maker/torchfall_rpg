@@ -42,8 +42,8 @@ export class Fx{
       vertexShader:`attribute vec3 aP;attribute vec4 aT,aC;uniform float t;varying vec2 v;varying vec4 c;varying float k;void main(){k=(t-aT.x)/aT.y;v=position.xy;c=aC;if(k<0.||k>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
       float s=c.w<.5?mix(aT.z,aT.w,1.-(1.-k)*(1.-k)*(1.-k)):aT.w;gl_Position=projectionMatrix*viewMatrix*vec4(aP+vec3(position.x,0.,-position.y)*s,1.);}`,
       fragmentShader:`uniform sampler2D nz;varying vec2 v;varying vec4 c;varying float k;void main(){float r=length(v);if(r>1.)discard;
-      if(c.w<.5){float a=smoothstep(.55,.95,r)*smoothstep(1.,.95,r)*(1.-k)*(1.-k);gl_FragColor=vec4(c.rgb*a*2.,0.);}
-      else if(c.w<1.5){float n=texture2D(nz,v*.3+c.xy).g;float a=smoothstep(1.,.2,r+(n-.5)*.9)*.72*smoothstep(1.,.6,k);gl_FragColor=vec4(vec3(1.,.28,.05)*smoothstep(.35,.0,r)*max(0.,1.-k*9.)*2.,a);}
+      if(c.w<.5){float n=texture2D(nz,v*.35+k*.1).g;float a=smoothstep(.45,.9,r)*smoothstep(1.,.88,r)*(1.-k)*(1.-k)*(.4+n);gl_FragColor=vec4(c.rgb*a*.5,a*.22);}
+      else if(c.w<1.5){float n=texture2D(nz,v*.3+c.xy).g;if(c.w>1.2){float q=smoothstep(.95,.35,r+(n-.5)*1.7)*.86*smoothstep(1.,.7,k);gl_FragColor=vec4(c.rgb*q,q);return;}float a=smoothstep(1.,.2,r+(n-.5)*.9)*.72*smoothstep(1.,.6,k);gl_FragColor=vec4(vec3(1.,.28,.05)*smoothstep(.35,.0,r)*max(0.,1.-k*9.)*2.,a);}
       else{float an=atan(v.y,v.x)+k*2.;float g=smoothstep(.03,.0,abs(r-.94))+smoothstep(.02,.0,abs(r-(1.-k)*.94))*.8+step(.6,abs(sin(an*2.)))*smoothstep(.05,.0,abs(r-.82));gl_FragColor=vec4(c.rgb*g*1.6,0.);}}`}),6);
     for(const k of ['gnd','smk','add','beam'])scene.add(this[k].mesh);
     this.parts=[this.add,this.smk,this.beam,this.gnd];
@@ -55,17 +55,19 @@ export class Fx{
   bolt(a,b,dur,w,c,k=1,arc=0){this.beam.put([...a,...b,this.t,dur,arc?2:1,arc,c[0]*k,c[1]*k,c[2]*k,w]);}
   wave(p,r,life,c,k=1){this.gnd.put([p[0],p[1]+.15,p[2],this.t,life,.2,r,c[0]*k,c[1]*k,c[2]*k,0]);}
   scorch(p,r){this.gnd.put([p[0],p[1]+.07,p[2],this.t,14,0,r,Math.random(),Math.random(),0,1]);}
+  gore(p,r,c){this.gnd.put([p[0],p[1]+.06,p[2],this.t,16,0,r,c[0],c[1],c[2],1.4]);}
   aim(p,r,life,c){this.gnd.put([p[0],p[1]+.2,p[2],this.t,life,0,r,c[0],c[1],c[2],2]);}
+  splat(p,r,c){for(let i=0;i<3+r*4;i++){const a=Math.random()*6.283,v=r*(1+Math.random()*2.4);this.smoke([p[0]+Math.cos(a)*r*.3,p[1]+Math.random()*r*.4,p[2]+Math.sin(a)*r*.3],[Math.cos(a)*v,Math.random()*v*.8,Math.sin(a)*v],.4+Math.random()*.4,r*.24,r*.62,c);}}
   arc(a,b,c,k,w=.16,life=.16){ // jagged lightning
     const n=Math.max(2,Math.round(Math.hypot(b[0]-a[0],b[2]-a[2])*.9)),L=n>7?7:n;let p=a;
     for(let i=1;i<=L;i++){const q=i/L,j=i===L?0:.55,x=[a[0]+(b[0]-a[0])*q+(Math.random()-.5)*j*2,a[1]+(b[1]-a[1])*q+(Math.random()-.5)*j*2,a[2]+(b[2]-a[2])*q+(Math.random()-.5)*j*2];this.line(p,x,life,w,c,k);p=x;}
   }
   burst(p,n,sp,c,k=2,up=1,s=.13){for(let i=0;i<n;i++){const a=Math.random()*6.283,e=Math.random(),v=sp*(.4+Math.random()*.8);this.spark(p,[Math.cos(a)*v,(.3+e)*v*up,Math.sin(a)*v],.3+Math.random()*.5,s*(.7+Math.random()*.7),c,k);}}
   explode(p,r,hot,cold,smoke){
-    this.glow(p,[0,0,0],.16,r*1.6,r*2.4,[1,.95,.85],3);this.glow(p,[0,.5,0],.42,r*.9,r*1.7,hot,2.2);
-    for(let i=0;i<5+r*2;i++){const a=Math.random()*6.283,v=r*(.6+Math.random()*1.4);this.glow([p[0]+Math.cos(a)*r*.3,p[1]+Math.random()*r*.3,p[2]+Math.sin(a)*r*.3],[Math.cos(a)*v,Math.random()*v*1.2,Math.sin(a)*v],.25+Math.random()*.35,r*.42,r*.1,i%2?hot:cold,2.4);}
-    this.burst(p,6+r*5|0,r*4.5,hot,3,1.3,.12);this.wave(p,r*1.9,.45,hot,1.4);
-    if(smoke){for(let i=0;i<3+r;i++){const a=Math.random()*6.283,v=r*.6*Math.random();this.smoke([p[0]+Math.cos(a)*v,p[1]+.3,p[2]+Math.sin(a)*v],[Math.cos(a)*v,.8+Math.random()*1.6,Math.sin(a)*v],1.1+Math.random()*1.1,r*.45,r*1.35,smoke);}}
+    this.glow(p,[0,0,0],.1,r*1.2,r*1.7,[1,.86,.6],2);this.glow(p,[0,.5,0],.34,r*.7,r*1.3,hot,1.5);
+    for(let i=0;i<5+r*2;i++){const a=Math.random()*6.283,v=r*(.6+Math.random()*1.4);this.glow([p[0]+Math.cos(a)*r*.3,p[1]+Math.random()*r*.3,p[2]+Math.sin(a)*r*.3],[Math.cos(a)*v,Math.random()*v*1.2,Math.sin(a)*v],.25+Math.random()*.35,r*.42,r*.1,i%2?hot:cold,1.7);}
+    this.burst(p,6+r*5|0,r*4.5,hot,2.4,1.3,.09);this.wave(p,r*1.7,.4,[.7,.6,.5],1);
+    if(smoke){for(let i=0;i<5+r*1.5;i++){const a=Math.random()*6.283,v=r*.6*Math.random();this.smoke([p[0]+Math.cos(a)*v,p[1]+.3,p[2]+Math.sin(a)*v],[Math.cos(a)*v,.8+Math.random()*1.6,Math.sin(a)*v],1.5+Math.random()*1.7,r*.45,r*1.6,smoke);}}
   }
   step(dt){this.t+=dt;this.u.t.value=this.t;for(const p of this.parts)p.flush();}
 }
@@ -91,7 +93,7 @@ export class Marks{
     const h=quad();this.hn=0;this.hm=160;this.h=new Float32Array(this.hm*7);this.hb=new T.InstancedInterleavedBuffer(this.h,7,1);this.hb.setUsage(T.DynamicDrawUsage);
     h.setAttribute('aP',new T.InterleavedBufferAttribute(this.hb,3,0));h.setAttribute('aD',new T.InterleavedBufferAttribute(this.hb,4,3));this.hg=h;
     this.bars=new T.Mesh(h,new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,vertexShader:`attribute vec3 aP;attribute vec4 aD;varying vec2 v;varying vec4 d;void main(){v=position.xy*.5+.5;d=aD;vec4 m=viewMatrix*vec4(aP,1.);m.xy+=position.xy*vec2(aD.y,.13+aD.y*.03);gl_Position=projectionMatrix*m;}`,
-      fragmentShader:`varying vec2 v;varying vec4 d;void main(){vec3 f=d.z>.5?vec3(1.,.13,.3):mix(vec3(1.,.55,.1),vec3(.25,1.,.82),smoothstep(.25,.6,d.x));float e=step(.12,v.y)*step(v.y,.88);float on=step(v.x,d.x);vec3 c=mix(vec3(.02,.03,.05),f*1.25,on*e);gl_FragColor=vec4(c,on*e>.5?.95:.6);}`}));
+      fragmentShader:`varying vec2 v;varying vec4 d;void main(){vec3 f=d.z>.5?vec3(.62,.07,.04):mix(vec3(.7,.3,.04),vec3(.34,.5,.16),smoothstep(.25,.6,d.x));float e=step(.12,v.y)*step(v.y,.88);float on=step(v.x,d.x);vec3 c=mix(vec3(.03,.025,.02),f*(.75+.6*v.y),on*e);gl_FragColor=vec4(c,on*e>.5?.95:.8);}`}));
     this.bars.frustumCulled=false;this.bars.renderOrder=20;scene.add(this.bars);
   }
   begin(t){this.n=0;this.hn=0;this.u.t.value=t;}

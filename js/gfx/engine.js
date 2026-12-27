@@ -14,7 +14,7 @@ export class Engine{
     this.r.toneMapping=T.NoToneMapping;this.r.shadowMap.enabled=true;this.r.shadowMap.type=T.PCFShadowMap;
     this.r.info.autoReset=false;
     this.q=1;this.auto=quality==='auto';this.setQuality(quality);
-    this.fx={flash:0,flashCol:new T.Color('#fff'),hurt:0,ca:0,fade:1};
+    this.fx={flash:0,flashCol:new T.Color('#ff9a50'),hurt:0,ca:0,fade:1};
     this.down=pass(`uniform sampler2D a;uniform vec2 px;uniform float th;
       vec3 s(vec2 o){return min(texture2D(a,v+o*px).rgb,vec3(24.));}
       void main(){vec3 c=s(vec2(-1,-1))+s(vec2(1,-1))+s(vec2(-1,1))+s(vec2(1,1));c=c*.125+s(vec2(0))*.5;
@@ -26,13 +26,13 @@ export class Engine{
     this.fin=pass(`uniform sampler2D a,b;uniform float t,hurt,flash,ca,fade,asp;uniform vec3 fc;
       vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
       float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-      void main(){vec2 c=v-.5;float d=dot(c,c);vec2 o=c*d*(.012+ca*.05);
+      void main(){vec2 c=v-.5;float d=dot(c,c);vec2 o=c*d*ca*.03;
       vec3 x=vec3(texture2D(a,v-o).r,texture2D(a,v).g,texture2D(a,v+o).b);
-      x+=texture2D(b,v).rgb*.55;x=mix(x,fc*2.4,flash);
-      x*=1.-smoothstep(.12,.62,d)*.62;x=aces(x*.8);
-      float l=dot(x,vec3(.3,.59,.11));x=mix(vec3(l),x,1.05);
+      x+=texture2D(b,v).rgb*.3;x=mix(x,x*1.5+fc*.32,flash);
+      x*=1.-smoothstep(.1,.6,d)*.68;x=aces(x*1.02);
+      float l=dot(x,vec3(.3,.59,.11));x=mix(vec3(l),x,.8);x=mix(x*vec3(.86,.95,1.02),x*vec3(1.07,1.,.88),smoothstep(.05,.6,l));x=clamp(mix(x,x*x*(3.-2.*x),.35),0.,1.);
       x=mix(x,x*vec3(1.35,.35,.4)+vec3(.14,0.,.02),hurt*smoothstep(.04,.42,d));
-      x=pow(max(x,0.),vec3(1./2.2));x+=(h(v+fract(t))-.5)*.022;gl_FragColor=vec4(x*fade,1.);}`,
+      x=pow(max(x,0.),vec3(1./2.2));x+=(h(v+fract(t))-.5)*.04;gl_FragColor=vec4(x*fade,1.);}`,
       {a:{value:null},b:{value:null},t:{value:0},hurt:{value:0},flash:{value:0},ca:{value:0},fade:{value:1},asp:{value:1},fc:{value:this.fx.flashCol}});
     this.acc=0;this.frames=0;this.resize();
   }
@@ -50,7 +50,7 @@ export class Engine{
     const r=this.r,f=this.fx;r.info.reset();
     r.setRenderTarget(this.rt);r.render(scene,camera);
     let src=this.rt;
-    this.mips.forEach((m,i)=>{this.down.u.a.value=src.texture;this.down.u.px.value.set(1/src.width,1/src.height);this.down.u.th.value=i?0:1.25;r.setRenderTarget(m);r.render(this.down.s,cam);src=m;});
+    this.mips.forEach((m,i)=>{this.down.u.a.value=src.texture;this.down.u.px.value.set(1/src.width,1/src.height);this.down.u.th.value=i?0:1.7;r.setRenderTarget(m);r.render(this.down.s,cam);src=m;});
     const ac=r.autoClear;r.autoClear=false;
     for(let i=this.mips.length-1;i>0;i--){const s=this.mips[i];this.up.u.a.value=s.texture;this.up.u.px.value.set(1/s.width,1/s.height);this.up.u.k.value=.72;r.setRenderTarget(this.mips[i-1]);r.render(this.up.s,cam);}
     r.autoClear=ac;
@@ -81,7 +81,7 @@ export function noiseTex(){
 export function envFrom(engine,top,mid,low){
   const s=new T.Scene();const m=new T.Mesh(new T.SphereGeometry(10,24,16),new T.ShaderMaterial({side:T.BackSide,uniforms:{a:{value:new T.Color(top)},b:{value:new T.Color(mid)},c:{value:new T.Color(low)}},
     vertexShader:'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'varying vec3 p;uniform vec3 a,b,c;void main(){vec3 k=p.y>0.?mix(b,a,smoothstep(0.,.7,p.y)):mix(b,c,smoothstep(0.,.35,-p.y));k+=vec3(3.2)*smoothstep(.93,.97,dot(p,normalize(vec3(.5,.8,.3))));k+=vec3(1.2,1.4,1.6)*smoothstep(.12,.0,abs(p.y-.35))*smoothstep(.2,.9,-p.x);gl_FragColor=vec4(k,1.);}'}));
+    fragmentShader:'varying vec3 p;uniform vec3 a,b,c;void main(){vec3 k=p.y>0.?mix(b,a,smoothstep(0.,.7,p.y)):mix(b,c,smoothstep(0.,.35,-p.y));k+=vec3(2.4,2.1,1.7)*smoothstep(.9,.98,dot(p,normalize(vec3(.5,.8,.3))));k+=vec3(.35,.4,.45)*smoothstep(.2,.0,abs(p.y-.35))*smoothstep(.2,.9,-p.x);gl_FragColor=vec4(k,1.);}'}));
   s.add(m);const g=new T.PMREMGenerator(engine.r),rt=g.fromScene(s,.02);g.dispose();m.geometry.dispose();m.material.dispose();rt.texture.free=()=>rt.dispose();return rt.texture;
 }
 export const lin=h=>new T.Color(h);
