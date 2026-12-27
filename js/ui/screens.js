@@ -1,5 +1,5 @@
 /* Title, home base and star map. */
-import {TROOPS,TOWERS,TECH,BRANCHES,BUILDINGS,OPS,PLANETS,UNLOCK} from '../data/data.js';
+import {TROOPS,TOWERS,TECH,BRANCHES,BUILDINGS,OPS,PLANETS,UNLOCK,MODES} from '../data/data.js';
 import * as Meta from '../core/meta.js';
 import {el,$,ic,tap,ui,fmt,cost,stars,bar} from './dom.js';
 import {IMG} from './thumbs.js';
@@ -82,8 +82,9 @@ export function galaxy(host,view){
   const set=i=>{pl=Math.max(0,Math.min(PLANETS.length-1,i));view.sel=pl;const o=[0,1,2].map(q=>pl*3+q);op=o.find(q=>Meta.opOpen(q)&&M().cleared[q]===undefined)??(Meta.opOpen(o[2])?o[2]:o[0]);draw();};
   function draw(){
     const p=PLANETS[pl],o=OPS[op],ok=Meta.opOpen(op),B=$('.map',r);
-    B.innerHTML=`<div><div class="sub">${p.sub}</div><h2>${p.n}</h2></div><div class="txt">${p.d}</div><div class="ops">${[0,1,2].map(q=>{const i=pl*3+q,k=OPS[i],op_=Meta.opOpen(i),c=M().cleared[i];return `<button class="op ${i===op?'on':''} ${op_?'':'lock'}" data-i="${i}"><b>${k.n}</b>${op_?(c!==undefined?stars(c):(k.boss?'Herald sighted':'Not cleared')):ic('lock')}</button>`;}).join('')}</div>
-      <div class="brief"><span>${ic('sector')}${o.sectors} sectors</span><span class="a">${ic('alloy')}${o.reward.alloy}</span><span class="f">${ic('flux')}${o.reward.flux}</span>${M().cleared[op]===undefined?`<span class="n">${ic('intel')}${o.reward.intel}</span>`:''}</div>
+    B.innerHTML=`<div><div class="sub">${p.sub}</div><h2>${p.n}</h2></div><div class="txt">${p.d}</div><div class="ops">${[0,1,2].map(q=>{const i=pl*3+q,k=OPS[i],op_=Meta.opOpen(i),c=M().cleared[i];return `<button class="op ${i===op?'on':''} ${op_?'':'lock'}" data-i="${i}"><b>${k.n}</b><span>${MODES[k.mode].n}${k.boss?', boss':''}</span>${op_?(c!==undefined?stars(c):''):ic('lock')}</button>`;}).join('')}</div>
+      <div class="job"><b>${MODES[o.mode].n}.</b> ${MODES[o.mode].d}${o.fork.length?` The lane splits in sector ${o.fork.join(' and ')}.`:''}</div>
+      <div class="brief"><span>${ic('sector')}${o.sectors} sectors</span>${o.time?`<span>${o.time/60|0}:${String(o.time%60).padStart(2,'0')}</span>`:''}<span class="a">${ic('alloy')}${o.reward.alloy}</span><span class="f">${ic('flux')}${o.reward.flux}</span>${M().cleared[op]===undefined?`<span class="n">${ic('intel')}${o.reward.intel}</span>`:''}</div>
       <div class="pls" aria-label="Planets">${PLANETS.map((q,i)=>`<button class="${i===pl?'on':''} ${M().cleared[i*3+2]!==undefined?'clr':''}">${M().cleared[i*3+2]!==undefined?ic('check'):''}${q.n}</button>`).join('')}</div>
       <button class="btn go next" id="launch" ${ok?'':'disabled'}><span>${ok?'Land: '+o.n:`Clear ${OPS[op-1].n} first`}</span>${ic(ok?'adv':'lock')}</button>`;
     B.querySelectorAll('.op').forEach(e=>tap(e,()=>{op=+e.dataset.i;draw();}));tap($('#launch',B),()=>{if(gone)return;gone=1;$('.dock',r).style.transition='opacity .3s';$('.dock',r).style.opacity=0;view.launch();sfx('beam',.8);setTimeout(()=>host.go('battle',op),1000);});[...$('.pls',B).children].forEach((e,i)=>tap(e,()=>set(i)));fillRes(r);
@@ -91,8 +92,8 @@ export function galaxy(host,view){
   view.sel=pl;draw();ui().append(r);return {root:r,frame(){view.dockH=$('.dock',r).offsetHeight;},swipe(d){if(!gone)set(pl+d);},destroy(){r.remove();}};
 }
 export function results(b,g,op,host){
-  const o=b.over,h=o.win?(op.boss?PLANETS[op.planet].n+' is ours':'Hive broken'):o.withdrew?'Withdrawn':'Lander lost';
-  const p=o.win?(o.stars===3?'The line never broke.':o.stars===2?(b.lost?'A relay fell on the way. Hold every one for the third star.':'Keep the lander above 70% for the third star.'):'Costly. Fewer lost relays and a healthier lander earn more stars.'):o.withdrew?'Everything the haulers delivered came home with you.':`You reached sector ${o.peak} of ${b.n}. Six tenths of the cargo made it out.`;
+  const o=b.over,big={convoy:'the Ark',rescue:'the downed lander'}[op.mode]||'the lander',h=o.win?(op.boss?PLANETS[op.planet].n+' is ours':{siege:o.relief?'Relief arrived':'Hive broken',convoy:'The Ark is through',rescue:'They made it out'}[op.mode]||'Hive broken'):o.withdrew?'Withdrawn':o.why==='ark'?'The Ark is lost':o.why==='strand'?'The downed lander is lost':'Lander lost';
+  const p=o.win?(o.stars===3?'The line never broke.':o.stars===2?(b.lost?'A relay fell on the way. Hold every one for the third star.':`Keep ${big} in better shape for the third star.`):`Costly. Lose fewer relays and keep ${big} healthier to earn more stars.`):o.withdrew?'Everything the haulers delivered came home with you.':`${o.why==='ark'?'Clear the road before it rolls, halt it when the swarm is close, and pay for repairs. ':o.why==='strand'?'Push faster, and airdrop repairs to buy time. ':`You reached sector ${o.peak} of ${b.n}. `}Six tenths of the cargo made it out.`;
   const nx=o.win&&op.id<OPS.length-1?OPS[op.id+1]:null;
   const m=el(`<div class="modal"><div class="plate pane"><h2 class="${o.win||o.withdrew?'':'bad'}">${h}</h2>${o.win?stars(o.stars):''}<p>${p}</p><div class="gain num"><div class="a">Alloy<b>${ic('alloy')}+${fmt(g.alloy)}</b></div><div class="f">Flux<b>${ic('flux')}+${fmt(g.flux)}</b></div><div class="n">Intel<b>${ic('intel')}+${g.intel}</b></div></div><p>${o.kills} Thrum killed in ${Math.floor(o.time/60)}:${String(Math.floor(o.time%60)).padStart(2,'0')}</p><div class="acts2"><button class="btn go" id="b">Return to ship</button><button class="btn" id="n">${nx?'Next: '+nx.n:o.win?'Missions':'Try again'}</button></div></div></div>`);
   tap($('#b',m),()=>host.go('base'));tap($('#n',m),()=>nx?host.go('battle',nx.id):o.win?host.go('galaxy'):host.go('battle',op.id));ui().append(m);sfx(o.win?'win':'lose');

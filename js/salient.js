@@ -2,8 +2,8 @@
 import {Engine,clock} from './gfx/engine.js';
 import {BattleView} from './gfx/battleview.js';
 import {BaseView,GalaxyView} from './gfx/metaview.js';
-import {Battle} from './sim/battle.js';
-import {OPS,PLANETS} from './data/data.js';
+import {Battle,SEC} from './sim/battle.js';
+import {OPS,PLANETS,MODES} from './data/data.js';
 import * as Meta from './core/meta.js';
 import {unlock,sfx,mood} from './core/audio.js';
 import {thumbs} from './ui/thumbs.js';
@@ -31,12 +31,12 @@ function enter(mode,arg){
   if(mode==='base'){G.view=new BaseView(eng,pl);G.scr=Scr.base(host,G.view,arg);mood(.1);}
   if(mode==='battle'){
     const op=G.op=OPS[arg],b=G.b=new Battle(op,PLANETS[op.planet],Meta.mods()),v=G.view=new BattleView(eng,b);v.intro=1;v.f.s=v.f.ts=0;v.drop=60;G.introT=4.2;G.hud=null;sfx('beam',.7);
-    ui().append(el(`<div class="card0 shade"><b>${op.n}</b><span>${b.planet.n}, ${op.sectors} sectors to the hive</span></div>`));mood(.5);
+    ui().append(el(`<div class="card0 shade"><b>${op.n}</b><span>${MODES[op.mode].n} on ${b.planet.n}</span><p>${MODES[op.mode].d}</p></div>`));mood(.5);
   }
   if(new URLSearchParams(location.search).has('debug'))console.log('enter',mode);
 }
 function startHud(){
-  $('.card0')?.remove();G.introT=0;if(G.view.drop>0)G.view.touchdown();G.view.jump(4);const b=G.b;G.hud=new Hud(b,G.view,{teach:G.op.id===0&&Meta.M.cleared[0]===undefined,pause});
+  $('.card0')?.remove();G.introT=0;if(G.view.drop>0)G.view.touchdown();const b=G.b;G.view.jump(b.front?b.front*SEC-4:4);G.hud=new Hud(b,G.view,{teach:G.op.id===0&&Meta.M.cleared[0]===undefined,pause});
 }
 function pause(){
   if(G.paused||G.b.over)return;G.paused=true;const op=G.op;
@@ -53,14 +53,14 @@ canvas.addEventListener('pointermove',e=>{
 const up=e=>{
   if(!P.has(e.pointerId))return;P.delete(e.pointerId);if(e.type==='pointercancel')return;
   if(G.mode==='battle'){if(!G.hud){if(G.introT>0&&G.introT<3.6)startHud();return;}
-    if(G.hud.aim&&G.view.aimAt){const a=G.view.aimAt;G.b.orbital(a.s,Math.max(-10,Math.min(10,a.u)));G.hud.aim=false;G.view.aimAt=null;G.hud.close();}else if(moved<12&&!P.size)G.hud.tapAt(e.clientX,e.clientY);}
+    if(G.hud.aim&&G.view.aimAt){const a=G.view.aimAt;G.b.orbital(a.s,Math.max(-15,Math.min(15,a.u)));G.hud.aim=false;G.view.aimAt=null;G.hud.close();}else if(moved<12&&!P.size)G.hud.tapAt(e.clientX,e.clientY);}
   if(G.mode==='base'&&moved<10&&!P.size)G.scr.tapAt(e.clientX,e.clientY);
   if(G.mode==='galaxy'&&start){const d=e.clientX-start.x,q=e.clientY-start.y;if(Math.abs(d)>40&&Math.abs(d)>Math.abs(q))G.scr.swipe(d<0?1:-1);}
 };
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(G.mode==='battle')G.view.zoom(Math.exp(e.deltaY*.001));},{passive:false});
 document.addEventListener('pointerdown',unlock,{capture:true});document.addEventListener('touchmove',e=>{if(!e.target.closest?.('.body,.modal'))e.preventDefault();},{passive:false});document.addEventListener('gesturestart',e=>e.preventDefault());
-addEventListener('keydown',e=>{if(G.mode!=='battle'||!G.hud)return;const k=e.key;if(k==='Escape'||k==='p')pause();if(k===' '){e.preventDefault();G.hud.stance(G.b.stance==='hold'?'advance':'hold');}const n=+k;if(n&&G.b.m.troops[n-1])G.b.deploy(G.b.m.troops[n-1]);const d={ArrowUp:8,ArrowRight:8,w:8,ArrowDown:-8,ArrowLeft:-8,s:-8}[k];if(d)G.view.jump(Math.max(0,Math.min(G.b.len,G.view.f.ts+d)));});
+addEventListener('keydown',e=>{if(G.mode!=='battle'||!G.hud)return;const k=e.key;if(k==='Escape'||k==='p')pause();if(k===' '){e.preventDefault();G.b.stance==='hold'?G.hud.advance():G.hud.stance('hold');}const n=+k;if(n&&G.b.m.troops[n-1])G.b.deploy(G.b.m.troops[n-1]);const d={ArrowUp:8,ArrowRight:8,w:8,ArrowDown:-8,ArrowLeft:-8,s:-8}[k];if(d)G.view.jump(Math.max(0,Math.min(G.b.len,G.view.f.ts+d)));});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){Meta.save();if(G.mode==='battle'&&G.hud&&!G.paused&&!G.b.over)pause();}});
 let rz;const onSize=()=>{clearTimeout(rz);rz=setTimeout(()=>{eng.resize();G.view?.resize();},60);};addEventListener('resize',onSize);addEventListener('orientationchange',onSize);
 /* ── loop ── */
@@ -74,7 +74,7 @@ export function frame(dt){
     if(h){let q=k*h.speed;while(q>0){const s=Math.min(q,1/30);b.step(s);q-=s;}h.hear();if(!G.paused)h.frame(dt);}
     if(b.over&&!G.fin){ // the swarm dies with its hive
       if(b.over.win&&k>0)for(let i=0;i<2;i++){const j=b.foes.findIndex(e=>!e.struct||e.hp>0);if(j>=0&&Math.random()<.5){const e=b.foes[j];b.foes.splice(j,1);b.ev.push({type:'die',e});}}
-      G.done+=k;if(G.done===k){h.root.style.display='none';if(b.over.win)v.jump(b.len-8,.9);}
+      G.done+=k;if(G.done===k){h.root.style.display='none';if(b.over.win)v.jump({siege:b.front*SEC+8,convoy:b.len-5,rescue:b.len-6}[b.mode]??b.len-8,.9);}
       const home=b.over.win||b.over.withdrew;if(home&&v.lift<0&&G.done>2.4){v.lift=0;v.jump(1,.85);v.f.s=1;v.f.u=0;sfx('beam',.8);}
       if(G.done>(home?4.9:2.6)){G.fin=1;const g=Meta.settle(G.op,b.over);Scr.results(b,g,G.op,host);}
     }

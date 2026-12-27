@@ -4,6 +4,7 @@ import {Lane,terrain,sky,makeRng,SEC} from './terrain.js';
 import {Fx,Marks} from './fx.js';
 import {Pool,kitMat} from './build.js';
 import * as M from './models.js';
+import {PASS,forkF} from '../sim/battle.js';
 import {sfx} from '../core/audio.js';
 const US=[1,.66,.28],WARM=[1,.55,.2],HOT=[1,.36,.08],PALE=[1,.78,.46],ICE=[.62,.76,.84],GRN=[.62,.74,.36],VIO=[.6,.46,.78],DUST=[.34,.29,.24],SOOT=[.075,.068,.06];
 const FLY=3.4,R=Math.random;
@@ -11,7 +12,7 @@ export const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduce
 export class BattleView{
   constructor(eng,b){
     this.eng=eng;this.b=b;const p=b.planet,pal=p.pal,low=eng.maxDpr<=1;this.low=low;
-    const S=this.scene=new T.Scene();this.lane=new Lane(b.op.seed,b.len);this.glow=lin(p.glow).toArray();{const f=lin(pal.flesh);this.blood=[f.r*.42+.012,f.g*.3,f.b*.3];}
+    const S=this.scene=new T.Scene();this.lane=new Lane(b.op.seed,b.len,b.fork);this.glow=lin(p.glow).toArray();{const f=lin(pal.flesh);this.blood=[f.r*.42+.012,f.g*.3,f.b*.3];}
     this.fogc=lin(pal.fog);S.fog=new T.Fog(this.fogc,46,150);S.environment=envFrom(eng,pal.sky,pal.fog,pal.rock);S.environmentIntensity=.7;
     this.ter=terrain(this.lane,pal,p.glow,{low,lava:p.id==='pyrrha'?1:0});S.add(this.ter.mesh);
     this.sky=sky(pal,{planet:p.p.atm,dir:[-.3,.2,-.93],size:.17,sun:[.45,.4,-.7]});S.add(this.sky.mesh);
@@ -21,8 +22,9 @@ export class BattleView{
     this.mu=kitMat(pal.sun,{rk:.1});this.mf=kitMat(pal.sky,{rk:.22,rough:.6,env:.9,org:1});this.mp=kitMat(pal.sky,{rk:.06,rough:.9,env:.4});
     this.pool={};const mk=(k,g,m,n)=>this.pool[k]=new Pool(S,g,m,n);
     const cap={rifle:90,bulwark:50,skimmer:40,mantis:24,crawler:16,valkyrie:16,hauler:8};
-    for(const k in M.TROOP)mk(k,M.TROOP[k](),this.mu,cap[k]);for(const k in M.TOWER)mk(k,M.TOWER[k](),this.mu,k==='core'?1:k==='relay'?8:40);
-    const F=M.foes(p.glow,pal.flesh,pal.plate),fc={skitter:240,spitter:110,wisp:90,burster:60,stalker:60,burrow:6,carapace:44,matron:14,herald:2,spine:30,nest:8,hive:1};for(const k in F)mk(k,F[k](),this.mf,fc[k]);
+    for(const k in M.TROOP)mk(k,M.TROOP[k](),this.mu,cap[k]);for(const k in M.TOWER)mk(k,M.TOWER[k](),this.mu,k==='core'?2:k==='relay'?14:40);
+    const F=M.foes(p.glow,pal.flesh,pal.plate),fc={skitter:240,spitter:110,wisp:90,burster:60,stalker:60,burrow:6,carapace:44,matron:14,herald:2,spine:34,nest:10,hive:1,mirror:50,ashhide:60,shrike:60};for(const k in F)mk(k,F[k](),this.mf,fc[k]);
+    for(const k in M.JOB)mk('job_'+k,M.JOB[k](),this.mu,12);if(b.ark)mk('ark',M.ark(),this.mu,1);this.th=b.fork.map(k=>({k,s:k*SEC,side:1,v:0}));this.aids=[];this.bombs=[];this.up=0;this.fg=0;
     mk('pod',M.pod(),this.mu,6);mk('drone',M.drone(),this.mu,60);mk('rocket',M.rocket(),this.mu,90);mk('chunk',M.chunk(),this.mu,70);mk('clod',M.clod(pal.rock),this.mp,90);this.deb=[];this.dirt=lin(pal.low).multiplyScalar(.8).toArray();mk('flag',M.WORKS[3](),this.mu,16);for(const k in M.PLOT)mk(k,M.PLOT[k](),this.mu,48);
     this.fx=new Fx(S);this.fx.u.gy.value=.12;this.marks=new Marks(S);
     this.scenery(p,pal);
@@ -38,30 +40,31 @@ export class BattleView{
     for(const q of list){
       const N=q.n|0,m=new T.InstancedMesh(q.g,q.m.m,N);m.customDepthMaterial=q.m.dm;m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;const A=new Float32Array(N*4),B=new Float32Array(N*4),D=[];
       for(let j=0;j<N;j++){let s,u,sc,ry=r()*6.28;
-        if(q.w){const e=j%2?1:-1;s=(q.w===5?20:6)+(j+.5+(r()-.5)*.6)*(L-10)/N;u=e*(q.w===1?4.7:q.w===4?5.1:q.w===5?9.5+r()*3:9.4+r()*2);sc=q.w===5?.9+r()*.3:1;ry=q.w===1?1.57:q.w===3?(r()-.5)*.9:q.w===4?0:r()*6.28;if(q.w!==1&&this.b.pads.some(p=>Math.hypot(p.s-s,p.u-u)<2.3))u=e*(12.6+r());}
-        else{s=q.k?8+r()*(L+30):-26+r()*(L+76);const e=11+r()*r()*20;u=(r()<.5?1:-1)*(q.i===2?9.6+r()*8:e);sc=q.k?(.7+r()*1.1):(.6+r()*r()*1.7);if(q.k&&r()<.25&&q.i===2)u*=.55;if(q.i>2&&!q.k){u=(r()-.5)*25;if(Math.abs(u)<3.4&&q.i>4)u+=Math.sign(u)*4;sc=.7+r()*.7;}
-          if(Math.abs(u)<12&&this.b.pads.some(p=>Math.hypot(p.s-s,p.u-u)<2.4))u=Math.sign(u)*(12.4+r()*3);if(s<9&&s>-9&&Math.abs(u)<13)u=Math.sign(u)*(14+r()*6);}
-        const w=this.lane.w(s,u);O.position.set(w[0],w[1]-.1,w[2]);O.rotation.set((r()-.5)*.16,ry,(r()-.5)*.16);O.scale.setScalar(sc);O.updateMatrix();m.setMatrixAt(j,O.matrix);A.set([0,0,0,1],j*4);B.set([0,0,3,1],j*4);D.push({s,w,m:O.matrix.clone()});if(q.w===5)(this.wrecks||(this.wrecks=[])).push([w[0],w[1]+1.2,w[2]]);}
+        if(q.w){const e=j%2?1:-1;s=(q.w===5?20:6)+(j+.5+(r()-.5)*.6)*(L-10)/N;u=e*(q.w===1?4.7:q.w===4?5.1:q.w===5?9.5+r()*3:9.4+r()*2);sc=q.w===5?.9+r()*.3:1;{const f=forkF(this.b.fork,s);u+=e*f*(q.w===1||q.w===4?PASS:5.6);}ry=q.w===1?1.57:q.w===3?(r()-.5)*.9:q.w===4?0:r()*6.28;if(q.w!==1&&this.b.pads.some(p=>Math.hypot(p.s-s,p.u-u)<2.3)||this.nearJob(s,u))u=e*(12.6+r()+5.6*forkF(this.b.fork,s));}
+        else{s=q.k?8+r()*(L+30):-26+r()*(L+76);const e=11+r()*r()*20;u=(r()<.5?1:-1)*(q.i===2?9.6+r()*8:e);sc=q.k?(.7+r()*1.1):(.6+r()*r()*1.7);if(q.k&&r()<.25&&q.i===2)u*=.55;if(q.i>2&&!q.k){u=(r()-.5)*25;if(Math.abs(u)<3.4&&q.i>4)u+=Math.sign(u)*4;sc=.7+r()*.7;}else u+=Math.sign(u)*5.6*forkF(this.b.fork,s);
+          {const f=forkF(this.b.fork,s);if(Math.abs(u)<12+f*4&&this.b.pads.some(p=>Math.hypot(p.s-s,p.u-u)<2.4))u=Math.sign(u)*(12.4+f*5.6+r()*3);if(q.i<3&&f>.2&&Math.abs(Math.abs(u)-PASS)<5&&!q.k)u=Math.sign(u)*(17.6+r()*4);}if(s<9&&s>-9&&Math.abs(u)<13)u=Math.sign(u)*(14+r()*6);}
+        const w=this.lane.w(s,u);O.position.set(w[0],w[1]-.1,w[2]);O.rotation.set((r()-.5)*.16,ry,(r()-.5)*.16);O.scale.setScalar(sc);O.updateMatrix();m.setMatrixAt(j,O.matrix);A.set([0,0,0,1],j*4);B.set([0,0,3,1],j*4);D.push({s,u,w,m:O.matrix.clone()});if(q.w===5)(this.wrecks||(this.wrecks=[])).push([w[0],w[1]+1.2,w[2]]);}
       m.geometry.setAttribute('iA',new T.InstancedBufferAttribute(A,4));m.geometry.setAttribute('iB',new T.InstancedBufferAttribute(B,4));this.scene.add(m);if(q.k)this.scn.push({m,D,k:q.k});
     }
     this.scnF=-99;
   }
+  nearJob(s,u){return this.b.sectors.some(q=>q.k&&q.k<this.b.n&&[q,...this.b.alts.filter(a=>a.k===q.k)].some(a=>{const j=this.b.jobAt({sc:a,s:a.s,sector:a.k});return Math.hypot(j.s-s,j.u-u)<2.6;}));}
   /* enemy growth withers behind the front; supply pylons rise there */
   growScenery(){
-    if(Math.abs(this.scnF-this.front)<.04)return;this.scnF=this.front;const X=new T.Matrix4(),Z=new T.Matrix4();
-    for(const q of this.scn){q.D.forEach((d,j)=>{const e=d.s-this.front,k=q.k===1?Math.min(1,Math.max(.001,(e+1)/5)):Math.min(1,Math.max(.001,(-e+.5)/3));if(d.last===k)return;d.last=k;Z.makeScale(k*.4+.6*(k>.01?1:0)+.001,k,k*.4+.6*(k>.01?1:0)+.001);X.multiplyMatrices(d.m,Z);q.m.setMatrixAt(j,X);});q.m.instanceMatrix.needsUpdate=true;}
+    const sg=this.front+this.th.reduce((a,q)=>a+q.v*3,0);if(Math.abs(this.scnF-sg)<.04)return;this.scnF=sg;const thorn=d=>{for(const q of this.th)if(q.v>.01&&d.u*q.side>1&&Math.abs(d.s-q.s)<11)return q.v;return 0;};const X=new T.Matrix4(),Z=new T.Matrix4();
+    for(const q of this.scn){q.D.forEach((d,j)=>{const e=d.s-this.front,h=thorn(d),k=q.k===1?Math.max(h,Math.min(1,Math.max(.001,(e+1)/5))):Math.min(1-h*.999,Math.max(.001,(-e+.5)/3));if(d.last===k)return;d.last=k;Z.makeScale(k*.4+.6*(k>.01?1:0)+.001,k,k*.4+.6*(k>.01?1:0)+.001);X.multiplyMatrices(d.m,Z);q.m.setMatrixAt(j,X);});q.m.instanceMatrix.needsUpdate=true;}
   }
   resize(){const w=this.eng.w,h=this.eng.h;this.land=w>h;this.cam.aspect=w/h;this.cam.fov=this.land?34:46;this.cam.updateProjectionMatrix();}
   setInset(){this.resize();}
-  jump(s,z){this.f.ts=s;this.f.tu=0;if(z)this.f.tz=z;}
+  jump(s,z,u=0){this.f.ts=s;this.f.tu=u;if(z)this.f.tz=z;}
   pan(dx,dy){const k=this.dist*Math.tan(this.cam.fov*Math.PI/360)*2/this.eng.h;const a=this.az;const x=-dx*k,y=dy*k/Math.sin(this.pitch);
     // screen axes → world → lane
-    const wx=Math.cos(a)*x-Math.sin(a)*y,wz=-Math.sin(a)*x-Math.cos(a)*y;this.f.ts=Math.max(-2,Math.min(this.b.len+4,this.f.ts-wz));this.f.tu=Math.max(-7,Math.min(7,this.f.tu+wx));this.f.s+=(this.f.ts-this.f.s)*.6;this.f.u+=(this.f.tu-this.f.u)*.6;}
+    const wx=Math.cos(a)*x-Math.sin(a)*y,wz=-Math.sin(a)*x-Math.cos(a)*y;this.f.ts=Math.max(-2,Math.min(this.b.len+4,this.f.ts-wz));{const m=7+4*this.fg;this.f.tu=Math.max(-m,Math.min(m,this.f.tu+wx));}this.f.s+=(this.f.ts-this.f.s)*.6;this.f.u+=(this.f.tu-this.f.u)*.6;}
   zoom(k){this.f.tz=Math.max(.5,Math.min(1.75,this.f.tz*k));}
   camera(dt){
-    const f=this.f,k=1-Math.exp(-dt*7);f.s+=(f.ts-f.s)*k;f.u+=(f.tu-f.u)*k;f.z+=(f.tz-f.z)*k;
+    const f=this.f,k=1-Math.exp(-dt*7);{let g=0;for(const q of this.b.fork)g=Math.max(g,Math.min(1,Math.max(0,(25-Math.abs(f.ts+5-q*SEC))/11)));this.fg+=(g*g*(3-2*g)-this.fg)*(1-Math.exp(-dt*3));}f.s+=(f.ts-f.s)*k;f.u+=(f.tu-f.u)*k;f.z+=(f.tz-f.z)*k;
     const L=this.land,z=f.z,io=this.intro>0?this.intro:0;
-    const ie=io*io*(3-2*io);this.az=(L?1.2:0)+ie*(L?-.5:.62);this.pitch=(L?.80:.84)*(1-.38*Math.max(0,1-z))-ie*.5+.1*Math.max(0,z-1);this.dist=(L?42:49)*z*(1-ie*(L?.32:.36));
+    const ie=io*io*(3-2*io);this.az=(L?1.2:0)+ie*(L?-.5:.62);this.pitch=(L?.80:.84)*(1-.38*Math.max(0,1-z))-ie*.5+.1*Math.max(0,z-1);this.dist=(L?42:49)*z*(1-ie*(L?.32:.36))*(1+(L?.2:.42)*this.fg);
     const s=f.s+5*(1-ie)+(this.lift>=0?-3:0),x=this.lane.cx(s)*(L?.6:.85)+f.u,y=.5+ie*(2.5+Math.min(26,this.drop*.62))+(this.lift>=0?Math.min(12,this.drop*.4):0);
     const cp=Math.cos(this.pitch),sh=reduced?0:this.shake;this.shake*=Math.exp(-dt*5);
     const n=t=>Math.sin(t*1.7)+Math.sin(t*2.9+1);
@@ -78,17 +81,24 @@ export class BattleView{
     const l=e.cls==='tower'?({sentinel:1.7,lance:2.4,mortar:.9,bastion:1.3,pyre:1.95,salvo:.8}[e.kind]||0):({rifle:1.2,skimmer:1.9,mantis:1.8,crawler:2.5,valkyrie:1.8,spitter:1.5,herald:1}[e.kind]??.8);const p=this.at(e,h);p[0]+=Math.sin(e.yaw)*l;p[2]+=Math.cos(e.yaw)*l;return p;}
   mid(e){return this.at(e,e.fly?0:e.struct?(e.r>3?3.5:1.6):Math.min(2.6,.5+e.r*.8));}
   /* ── events ── */
-  events(){
-    const b=this.b,X=this.fx,G=this.glow,E=b.ev;let sp=0;
+  shell(p,S,U,t){const X=this.fx,l=this.lane.w(S,U,.2);X.fire(p,[0,3,0],.35,.5,1.2,1.2);X.bolt(p,l,t,.14,WARM,2,5+t*2.4);X.glow(p,[0,1,0],.2,1.5,.6,PALE,2.4);for(let i=0;i<4;i++)X.smoke(p,[(R()-.5)*3,1+R()*2,(R()-.5)*3],.8+R()*.5,.3,1.1,[.3,.28,.26]);X.aim(this.lane.w(S,U),2.2,t,WARM.map(c=>c*.5));this.shake+=.12;}
+  events(dt=0){
+    const b=this.b,X=this.fx,G=this.glow,E=b.ev;this.bombs=this.bombs.filter(q=>{q.t-=dt;if(q.t>0)return true;E.push({type:'strike',s:q.s,u:q.u});return false;});let sp=0;
     for(const v of E){const e=v.e;
       switch(v.type){
         case 'shot':{const p=this.gun(e),q=this.mid(v.t),d=1;if(!this.seen(e.s,e.u)&&!this.seen(v.t.s,v.t.u))break;
           if(v.fx==='rail'){p[1]+=.9;const g=[p[0]+Math.sin(e.yaw),p[1],p[2]+Math.cos(e.yaw)];X.line(g,q,.3,.085,[.45,.62,.95],.9);X.line(g,q,.1,.035,[.9,.95,1],1.8);X.glow(g,[0,0,0],.12,1.1,.4,[.6,.76,1],2);for(let i=1;i<7;i++){const k=i/7;X.smoke([g[0]+(q[0]-g[0])*k,g[1]+(q[1]-g[1])*k,g[2]+(q[2]-g[2])*k],[0,.4,0],.8,.1,.4,[.4,.42,.46]);}sfx('rail',.6);this.shake+=.05;}
           else if(v.fx==='tracer'){if(e.kind==='sentinel'||e.kind==='skimmer'||e.kind==='valkyrie'){const k=(e.alt=!e.alt)?.55:-.55;p[0]+=Math.cos(e.yaw)*k;p[2]-=Math.sin(e.yaw)*k;}X.bolt(p,q,Math.max(.05,Math.hypot(q[0]-p[0],q[2]-p[2])/70),.05,PALE,2);X.glow(p,[0,0,0],.05,.55,.25,WARM,1.5);if(e.cls!=='drone')X.line(p,[p[0]+Math.sin(e.yaw)*.95,p[1],p[2]+Math.cos(e.yaw)*.95],.05,.24,HOT,1.6);if(e.kind==='sentinel'&&R()<.5)X.spark([p[0]-Math.sin(e.yaw)*1.8,p[1],p[2]-Math.cos(e.yaw)*1.8],[Math.cos(e.yaw)*2.4,2.4,-Math.sin(e.yaw)*2.4],.5,.05,[.8,.55,.25],.8);if(R()<.3)X.smoke(p,[(R()-.5)*.6,.7,(R()-.5)*.6],.7,.12,.45,[.3,.28,.26]);sfx('gun',.5);}
           else if(v.fx==='cannon'){const k=(e.alt=!e.alt)?.9:-.9;p[0]+=Math.cos(e.yaw)*k;p[2]-=Math.sin(e.yaw)*k;X.bolt(p,q,Math.hypot(q[0]-p[0],q[2]-p[2])/42,.11,WARM,2.2);X.glow(p,[0,0,0],.1,1,.4,WARM,2);X.smoke(p,[0,.9,0],1,.3,1,[.3,.28,.26]);sfx('cannon',.6);}
-          else if(v.fx==='shell'){const S=v.s??v.t.s,U=v.u??v.t.u,l=this.lane.w(S,U,.2),t=Math.max(.05,Math.hypot(S-e.s,U-e.u)/17);X.fire(p,[0,3,0],.35,.5,1.2,1.2);X.bolt(p,l,t,.14,WARM,2,5+t*2.4);X.glow(p,[0,1,0],.2,1.5,.6,PALE,2.4);for(let i=0;i<4;i++)X.smoke(p,[(R()-.5)*3,1+R()*2,(R()-.5)*3],.8+R()*.5,.3,1.1,[.3,.28,.26]);X.aim(this.lane.w(S,U),2.2,t,WARM.map(c=>c*.5));sfx('mortar',.8);this.shake+=.12;}
+          else if(v.fx==='shell'){const S=v.s??v.t.s,U=v.u??v.t.u;this.shell(p,S,U,Math.max(.05,Math.hypot(S-e.s,U-e.u)/17));sfx('mortar',.8);}
           else{const t=Math.max(.05,Math.hypot(v.t.s-e.s,v.t.u-e.u)/17);X.bolt(p,q,t,e.r>1.5?.26:.15,G,1.1,1.6);X.splat(p,.35,this.blood);sfx('acid',.4);}
           break;}
+        case 'battery':{const j=b.jobAt(e),p=this.lane.w(j.s,j.u,4.7),y=e.bYaw;p[0]+=Math.sin(y)*2.7;p[2]+=Math.cos(y)*2.7;this.shell(p,v.s,v.u,v.t);sfx('mortar',1);break;}
+        case 'job':{const j=b.jobAt(e),p=this.lane.w(j.s,j.u);e.jr=0;X.wave(p,4,.6,DUST,1.4);for(let i=0;i<12;i++){const a=i/12*6.28;X.spark([p[0]+Math.cos(a)*1.4,p[1]+.5,p[2]+Math.sin(a)*1.4],[Math.cos(a)*3,3+R()*3,Math.sin(a)*3],.5,.07,WARM,2.2);X.smoke([p[0]+Math.cos(a)*1.5,p[1]+.2,p[2]+Math.sin(a)*1.5],[Math.cos(a)*3,.7,Math.sin(a)*3],1.2,.5,1.5,DUST);}sfx('build',.9);break;}
+        case 'mend':{const q=this.mid(v.b);if(!this.seen(v.b.s,v.b.u))break;X.burst(q,3,3,PALE,2,1,.06);X.glow(q,[0,1.2,0],.5,.18,.05,GRN,1.5);break;}
+        case 'aid':this.aids.push({e,t:1});sfx('beam',.7);break;
+        case 'linked':{const p=this.at(e);X.wave(p,14,1.2,DUST,2);this.shake+=.8;sfx('capture',1);break;}
+        case 'relief':for(let i=0;i<14;i++)this.bombs.push({t:.1+i*.2+R()*.1,s:b.front*SEC+6+R()*26,u:(R()-.5)*18});this.shake+=1;sfx('beam',1);break;
         case 'flame':{e.fl=.3;if(R()<.3){const p=this.gun(e),a=v.a+(R()-.5)*e.cone,d=R()*e.range;X.scorch([p[0]+Math.sin(a)*d,this.lane.h(e.s,e.u),p[2]+Math.cos(a)*d],1);}sfx('flame',.5);break;}
         case 'flak':{const p=this.gun(e),q=this.mid(v.t);for(let i=0;i<5;i++)X.bolt(p,[q[0]+(R()-.5)*2.6,q[1]+(R()-.5),q[2]+(R()-.5)*2.6],.08,.07,WARM,2);X.fire(p,[Math.sin(e.yaw)*5,.6,Math.cos(e.yaw)*5],.24,.3,.9,1.3);X.glow(p,[0,0,0],.08,1.3,.5,WARM,2);X.smoke(p,[Math.sin(e.yaw)*2,1,Math.cos(e.yaw)*2],1.1,.4,1.3,[.3,.28,.26]);X.burst(q,6,6,WARM,2,1,.07);X.wave([q[0],q[1]-.6,q[2]],e.splash,.25,DUST,1);sfx('flak',.7);this.shake+=.06;break;}
         case 'salvo':{const p=this.gun(e);X.glow(p,[0,0,0],.3,1.4,.4,WARM,1.8);for(let i=0;i<7;i++)X.smoke([p[0]-Math.sin(e.yaw)*1.6,p[1]-.4,p[2]-Math.cos(e.yaw)*1.6],[-Math.sin(e.yaw)*(3+R()*4)+(R()-.5)*3,.5+R(),-Math.cos(e.yaw)*(3+R()*4)+(R()-.5)*3],1.5,.4,1.7,[.42,.4,.38]);sfx('missile',.7);break;}
@@ -117,9 +127,9 @@ export class BattleView{
         case 'way':{const p=this.lane.w(v.s,v.u,.2);X.aim(p,2.4,.7,US);X.wave(p,3,.5,DUST,1.2);sfx('deploy',.7);break;}
         case 'sell':X.explode(this.at(e,1),1,WARM,PALE,DUST);sfx('sell',.6);break;
         case 'beam':{const p=this.lane.w(v.s,v.u);this.beamP={p,t:2.6};X.aim(p,3.4,2.6,US);sfx('beam',.9);break;}
-        case 'capture':{const p=this.lane.w(v.s,0);X.explode([p[0],p[1]+.5,p[2]],2.2,WARM,PALE,DUST);X.wave(p,16,1.3,DUST,2);for(let i=0;i<16;i++){const a=i/16*6.28;X.smoke([p[0]+Math.cos(a)*2,p[1]+.3,p[2]+Math.sin(a)*2],[Math.cos(a)*12,.8,Math.sin(a)*12],1.8,.9,3,DUST);}this.eng.fx.flash=.2;this.shake+=1.1;sfx('capture',1);break;}
+        case 'capture':{const p=this.lane.w(v.s,v.u||0);X.explode([p[0],p[1]+.5,p[2]],2.2,WARM,PALE,DUST);X.wave(p,16,1.3,DUST,2);for(let i=0;i<16;i++){const a=i/16*6.28;X.smoke([p[0]+Math.cos(a)*2,p[1]+.3,p[2]+Math.sin(a)*2],[Math.cos(a)*12,.8,Math.sin(a)*12],1.8,.9,3,DUST);}this.eng.fx.flash=.2;this.shake+=1.1;sfx('capture',1);break;}
         case 'severed':this.eng.fx.hurt=1;this.shake+=1.4;sfx('alarm',1);break;
-        case 'regrow':{const p=this.lane.w(v.s,0,1);X.splat(p,2.4,this.blood);X.gore(this.lane.w(v.s,0),4,this.blood);sfx('roar',.6);break;}
+        case 'regrow':{const p=this.lane.w(v.s,v.u||0,1);X.splat(p,2.4,this.blood);X.gore(this.lane.w(v.s,v.u||0),4,this.blood);sfx('roar',.6);break;}
         case 'surge':this.surgeT=1.2;if(v.why==='answer'){sfx('roar',1);this.shake+=1;}else sfx('roar',.5);for(let i=0;i<10;i++)X.smoke(this.lane.w(v.s+R()*7-3,(R()-.5)*14,.3),[(R()-.5)*3,1.2,3+R()*2],1.8,.8,3,DUST);break;
         case 'brood':X.splat(this.mid(e),1.2,this.blood);sfx('splat',.6);break;
         case 'pod':{const p=this.lane.w(v.s,v.u);X.aim(p,2.6,v.t,US);break;}
@@ -147,18 +157,22 @@ export class BattleView{
   /* ── one frame ── */
   frame(dt,sim){
     const b=this.b,X=this.fx,t=clock.t;
-    this.events();this.lander(dt||0);
+    this.events(dt||0);this.lander(dt||0);if(b.over?.win&&b.strand)this.up+=(dt||0)*(.6+this.up*.9);
+    this.th.forEach((q,i)=>{const a=b.alts.find(a=>a.k===q.k&&(a.state==='nest')),on=a&&b.front>=q.k?1:0;if(a)q.side=a.side;q.v+=(on-q.v)*(1-Math.exp(-(dt||0)*1.4));this.ter.u.th.value[i].set(q.s,q.side,q.v);});
     const want=b.front*SEC+(b.front?12.5:6);this.front+=(want-this.front)*(1-Math.exp(-dt*1.5));this.ter.u.front.value=this.front;this.ter.u.t.value=this.sky.u.t.value=t;this.ter.u.over.value+=((b.over_t>0?1:0)-this.ter.u.over.value)*.1;this.growScenery();
     for(const m of [this.mu,this.mf,this.mp])m.u.t.value=t%1000;
     this.camera(dt);for(const k in this.pool)this.pool[k].begin();this.marks.begin(t);
     
     const put=(e)=>{
-      const P=this.pool[e.kind==='hauler'?'hauler':e.kind];if(!P)return;const w=this.lane.w(e.s,e.u),fly=e.fly?FLY+Math.sin(t*2+e.id)*.25:0,hov=e.kind==='skimmer'?Math.sin(t*4+e.id)*.07:0;
-      const on=e.struct&&!e.side?(e.online?1:.12+.1*(Math.sin(t*9+e.id)>.6)):1;let rx=0,rz=0,sc=e.cls==='core'?.84:e.cls==='troop'?1+.09*(e.lvl-1):e.cls==='burrow'?.72+.16*e.lvl:1;
+      const sd=e.kind==='strand',P=this.pool[sd?'core':e.kind];if(!P)return;const w=this.lane.w(e.s,e.u),fly=e.fly?FLY+Math.sin(t*2+e.id)*.25:0,hov=e.kind==='skimmer'?Math.sin(t*4+e.id)*.07:0;
+      const on=e.struct&&!e.side?(e.online?1:.12+.1*(Math.sin(t*9+e.id)>.6)):1;let rx=sd?.1*(1-Math.min(1,this.up)):0,rz=sd?.17*(1-Math.min(1,this.up)):0,sc=e.cls==='core'?.84:sd?.7:e.cls==='troop'?1+.09*(e.lvl-1):e.cls==='burrow'?.72+.16*e.lvl:1;
       if(e.cls==='foe'&&e.rise<1)sc=.3+.7*e.rise;if(e.kind==='skimmer'||e.kind==='valkyrie'){const y=e.py??e.yaw;let d=e.yaw-y;rz=Math.max(-.4,Math.min(.4,-d*9));e.py=e.yaw;e.rz=(e.rz||0)+(rz-(e.rz||0))*.15;rz=e.rz;rx=e.moving?.12:0;}
       const st=e.struct&&e.cls!=='core'&&e.cls!=='relay'||0,wf=e.kind==='mantis'?1.7:e.boss?.9:e.r>1?1.5:e.side?3.1:2.6;
-      P.put(w[0],w[1]+fly+hov-(e.struct?.06:0)+(e.cls==='core'?this.drop:0),w[2],e.cls==='tower'||e.kind==='spine'?0:e.struct?(e.side?e.id:0):e.yaw,sc,[e.walk*wf||0,e.hit*(e.struct?.28:.5),e.recoil||0,e.rise===undefined?1:e.struct?e.rise:1],[e.cls==='tower'||e.kind==='spine'||e.cls==='relay'?e.yaw:e.id,e.moving||e.kind==='hauler'?1:.0,e.cls==='tower'?e.lvl+(e.sp||0)*10:e.cls==='relay'?Math.max(e.lvl,b.m.relayGun?2:1):1,on*(b.over_t>0&&e.cls==='tower'?1.8:1)],rx,rz);
-      if(e.hp<e.maxhp*(e.struct&&!e.side?.92:.995)&&!(e.cls==='foe'&&e.r<.7&&e.hit<=0)&&e.cls!=='core'){const h=e.struct?(e.r>3?9:e.cls==='relay'?6:e.kind==='nest'?4.8:e.kind==='burrow'?3.4:e.kind==='spine'?5.2:3.8):e.r*1.7+1.1;this.marks.bar([w[0],w[1]+fly+h,w[2]],e.hp/e.maxhp,e.struct?1.4+e.r*.3:.45+e.r*.5,e.side);}
+      P.put(w[0],w[1]+fly+hov-(e.struct?.06:0)+(e.cls==='core'?this.drop:sd?this.up*2.4-.55*(1-Math.min(1,this.up)):0),w[2],sd?.5:e.cls==='tower'||e.kind==='spine'?0:e.struct?(e.side?e.id:0):e.yaw,sc,[e.walk*wf||0,e.hit*(e.struct?.28:.5),e.recoil||0,e.rise===undefined?1:e.struct?e.rise:1],[e.cls==='tower'||e.kind==='spine'||e.cls==='relay'?e.yaw:e.id,e.moving||e.kind==='hauler'?1:.0,e.cls==='tower'?e.lvl+(e.sp||0)*10:e.cls==='relay'?Math.max(e.lvl,b.m.relayGun?2:1):1,on*(b.over_t>0&&e.cls==='tower'?1.8:1)],rx,rz);
+      if(e.job&&e.rise>=1){const j=b.jobAt(e),q=this.lane.w(j.s,j.u);e.jr=Math.min(1,(e.jr??1)+(dt||0)*1.6);this.pool['job_'+e.job].put(q[0],q[1]-.05,q[2],0,1,[0,e.hit*.2,e.bRec||0,e.jr],[e.bYaw??Math.PI,0,1,on]);if(dt>0&&e.job==='repair'&&R()<.12){const z=[q[0]+1.3,q[1]+2.1,q[2]+1.3];X.burst(z,2,2.5,PALE,2,1,.05);X.glow(z,[0,0,0],.12,.4,.1,[.8,.9,1],1.6);}}
+      if(sd&&dt>0){if(R()<.35)X.smoke([w[0]+(R()-.5)*3,w[1]+3+R()*2,w[2]+(R()-.5)*3],[.6+R()*.6,2.4,(R()-.5)*.5],3,.7,2.8,SOOT);if((e.lift||this.up>0)&&R()<.7){const a=R()*6.28;X.glow([w[0]+Math.cos(a)*1.6,w[1]+.6+this.up*2.4,w[2]+Math.sin(a)*1.6],[0,-4,0],.25,.7,.2,WARM,1.6);if(R()<.4)X.smoke([w[0],w[1]+.4,w[2]],[Math.cos(a)*7,.7,Math.sin(a)*7],1.4,.7,2.2,DUST);}}
+      if(e.kind==='ark'&&dt>0&&R()<(e.moving?.4:.12)){const a=e.yaw;for(const x of [-.68,.68])X.smoke([w[0]+Math.cos(a)*x-Math.sin(a)*2.85,w[1]+3.8,w[2]-Math.sin(a)*x-Math.cos(a)*2.85],[(R()-.5)*.4,2,(R()-.5)*.4],1.5,.2,.9,SOOT);}
+      if(e.hp<e.maxhp*(e.struct&&!e.side?.92:.995)&&!(e.cls==='foe'&&e.r<.7&&e.hit<=0)&&e.cls!=='core'){const h=sd?7:e.struct?(e.r>3?9:e.cls==='relay'?6:e.kind==='nest'?4.8:e.kind==='burrow'?3.4:e.kind==='spine'?5.2:3.8):e.r*1.7+1.1;this.marks.bar([w[0],w[1]+fly+h,w[2]],e.hp/e.maxhp,e.struct?1.4+e.r*.3:.45+e.r*.5,e.side);}
       // running lights, dust, status
       if(dt>0){if(e.kind==='skimmer'&&e.moving&&R()<.3)X.glow([w[0]-Math.sin(e.yaw)*1.2,w[1]+.7,w[2]-Math.cos(e.yaw)*1.2],[0,0,0],.2,.22,.05,WARM,1.2);
         if((e.kind==='hauler'||e.kind==='crawler'||e.r>1.6&&!e.struct)&&(e.moving||e.kind==='hauler')&&R()<.12)X.smoke([w[0],w[1]+.2,w[2]],[(R()-.5),.7,(R()-.5)],1.1,.3,1.2,this.dustC||(this.dustC=lin(this.b.planet.pal.low).toArray()));
@@ -177,13 +191,15 @@ export class BattleView{
     for(const p of b.pods){const k=p.t/1.5,w=this.lane.w(p.s,p.u),h=k*46;this.pool.pod.put(w[0]+k*9,w[1]+h,w[2]-k*6,0,1.25,[0,0,0,1],[0,0,1,1],.1,-.18);if(dt>0){X.glow([w[0]+k*9,w[1]+h+1,w[2]-k*6],[0,3,0],.3,1.2,.2,WARM,2);X.smoke([w[0]+k*9,w[1]+h+2,w[2]-k*6],[0,2,0],1.4,.5,1.7,[.26,.24,.22]);}}
     if(this.beamP){const q=this.beamP;q.t-=dt;const k=Math.max(0,q.t/2.6);if(dt>0){const y=q.p[1]+k*k*50;X.glow([q.p[0],y,q.p[2]],[0,-6,0],.2,1.6,.5,WARM,1.8);X.smoke([q.p[0]+(R()-.5)*2,y+1,q.p[2]+(R()-.5)*2],[(R()-.5)*2,1,(R()-.5)*2],1.8,.7,2.4,[.3,.27,.24]);if(k<.4){const a=R()*6.28;X.smoke([q.p[0],q.p[1]+.2,q.p[2]],[Math.cos(a)*9,.5,Math.sin(a)*9],1.3,.6,2.2,DUST);}}this.pool.relay.put(q.p[0],q.p[1]+k*k*50,q.p[2],0,1,[0,0,0,1],[0,0,1,1]);if(q.t<=0)this.beamP=null;}
     // ground markers
-    for(const p of b.pads)if(p.b===null&&b.linked(p.sector)){const w=this.lane.w(p.s,p.u,.12),s=this.sel===p?1:0,af=p.ore?1:.75;this.pool[p.ore?(p.ore==='flux'?'oreF':'oreA'):'pad'].put(w[0],w[1]-.1,w[2],p.id*1.3,1,[0,s*.35,0,1],[0,0,1,1]);this.marks.mark([w[0],w[1]+.3,w[2]],1.75,1.75,p.ore==='flux'?VIO:US,(s?.75:.2)*af,p.ore?3:0,s?.6:.1,p.id);}
+    for(const p of b.pads)if(b.canPad(p)){const w=this.lane.w(p.s,p.u,.12),s=this.sel===p?1:0,af=p.ore?1:.75;this.pool[p.ore?(p.ore==='flux'?'oreF':'oreA'):'pad'].put(w[0],w[1]-.1,w[2],p.id*1.3,1,[0,s*.35,0,1],[0,0,1,1]);this.marks.mark([w[0],w[1]+.3,w[2]],1.75,1.75,p.ore==='flux'?VIO:US,(s?.75:.2)*af,p.ore?3:0,s?.6:.1,p.id);}
     const e=this.sel;if(e&&e.hp>0){const w=this.lane.w(e.s,e.u,.14);if(e.range)this.marks.mark(w,e.range,e.range,e.kind==='aegis'?GRN:US,.45,1);const a=e.kind==='pyre';if(a)this.marks.mark(w,1.7,1.7,WARM,.4,1);}
     else if(e&&e.ghost){const w=this.lane.w(e.s,e.u,.14);this.marks.mark(w,e.ghost,e.ghost,US,.5,1);}
-    if(b.stance!=='way'){const g=b.goal(),w=this.lane.w(g,0,.13);this.marks.mark(w,8.6,1.1,b.stance==='advance'?WARM:US,b.stance==='advance'?.4:.2,2,1);}
+    if(b.stance!=='way'){const g=b.goalPt(),w=this.lane.w(g.s,g.u,.13);this.marks.mark(w,g.u?5:8.6,1.1,b.stance==='advance'?WARM:US,b.stance==='advance'?.4:.2,2,1);}
     // selected squad, and a standard planted at every waypoint
     if(e&&e.cls==='troop')for(const o of b.squadOf(e)){const w=this.lane.w(o.s,o.u,.16);this.marks.mark(w,o.r*1.7+.35,o.r*1.7+.35,US,1,1);}
     {const seen=new Set();const fl=(q,k)=>{if(!q||seen.has(q))return;seen.add(q);const w=this.lane.w(q.s,q.u);this.pool.flag.put(w[0],w[1],w[2],.2,1.15,[0,0,0,1],[0,0,3,1]);this.marks.mark([w[0],w[1]+.18,w[2]],1.9,1.9,US,k,3,.5,3);};fl(b.way,.9);for(const o of b.friends)if(o.way)fl(o.way,e&&e.sq===o.sq?1:.55);if(this.wayAt)fl(this.wayAt,1);}
+    if(this.picks)for(const q of this.picks){const w=this.lane.w(q.s,q.u,.2),a=q===this.pickOn;this.marks.mark(w,4.6,4.6,a?HOT:US,a?1:.4,a?3:1,a?.9:.1,a?4:0);}
+    this.aids=this.aids.filter(q=>{q.t-=(dt||0);const k=Math.max(0,q.t),w=this.at(q.e,3);this.pool.pod.put(w[0]+k*7,w[1]+k*38,w[2]-k*5,0,1,[0,0,0,1],[0,0,1,1],.1,-.18);if(dt>0)X.glow([w[0]+k*7,w[1]+k*38+1,w[2]-k*5],[0,3,0],.3,1,.2,WARM,2);if(q.t>0)return true;X.burst(w,16,6,PALE,2.2,1,.07);for(let i=0;i<8;i++)X.glow([w[0]+(R()-.5)*3,w[1]-1+R(),w[2]+(R()-.5)*4],[0,1.5,0],.9,.2,.05,GRN,1.6);X.wave(this.at(q.e),5,.6,DUST,1.4);sfx('upgrade',.8);return false;});
     if(this.aimAt){const w=this.lane.w(this.aimAt.s,this.aimAt.u,.15);this.marks.mark(w,5.8,5.8,HOT,1,1);}
     for(const k in this.pool)this.pool[k].end();this.marks.end();
     // ash on the wind, embers off the wrecks
