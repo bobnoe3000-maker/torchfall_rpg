@@ -1,42 +1,34 @@
-# TORCHFALL — MVP
+# SALIENT
 
-Portrait-first dungeon-delving autobattler. Static ES modules, no build step.
-Deploy: drag this folder into Netlify (or `netlify deploy`). Open `index.html`
-via any static server locally (`npx serve .`) — module imports require http(s).
+A sci-fi reverse tower defense game for phones, portrait first and landscape too.
+You carry the front line outward from your Core to the enemy hive, planting turrets,
+sending troops and running a supply line behind you. The further out you push, the
+harder the Thrum swarm.
 
-## Loop
-Create a character (5 archetypes) → hire up to 2 companions at the tavern →
-descend. Autobattle with manual skill firing (3-button bar, cooldown sweeps),
-AUTO/MANUAL movement toggle (tap the floor to rally/move), floor ▲▼ to choose
-risk. Loot is generated (`Fiery Warblade of Doom (+2)`), equipment renders on
-the paper-doll, merge identical items to +N with rising destruction risk.
-Death: gear and inventory are lost, levels/skills and a little silver remain.
-Companions die forever; the tavern refills.
+Static site, no build step. Serve the folder and open it:
 
-## Architecture
-```
-js/
-  core/    rng (seeded mulberry32), save (guarded localStorage), bus (events)
-  config/  balance.js skills.js gear.js enemies.js   ← ALL tuning lives here
-  art/     parts.js (40 modular body parts + 16 gear sprites, string grids)
-           assemble.js (socket paper-doll, pose articulation, frame cache)
-  game/    state.js stats.js loot.js world.js combat.js
-  render/  iso.js (banded-light isometric renderer, integer device scaling)
-  ui/      ui.js (screens, sheets, HUD)
-  main.js  boot + rAF loop
-```
-- **Characters are recipes** — indices into the part library plus a palette.
-  Players, companions, and enemies all assemble through the same socket
-  contract; equipped gear swaps the visible parts.
-- **Combat is cooldown-driven** with per-unit jitter, cast locks, procs
-  (burn/poison/slow/leech), buffs, flowfield pursuit and A* pathing —
-  attacks never land in lockstep.
-- **Enemies are config**: `ENEMY_TYPES × ENEMY_PREFIXES × level scaling`.
-  Add a row, get a monster.
-- **Multiplayer groundwork**: seeded RNG, serializable state (everything in
-  `S`/`D` is plain data), and a bus separating sim from UI. A server-authoritative
-  version runs `combat.step` on the host and broadcasts `S`/unit deltas.
+    python3 -m http.server 8000
 
-## Roadmap hooks (from design)
-Arena/wave towers = alternate `startDelve` world-gens. Town services = new
-screens over the same state. Chat = bus channel. App Store = wrap with Capacitor.
+## Playing
+
+- Tap a glowing pad to build a turret. Tap a turret to upgrade or recycle it.
+- Tap a troop card to send a squad from the Core. Orange buttons drop trained reserves at the front.
+- **Hold** keeps troops at the front line. **Advance** sends them at the next nest.
+- Break a nest and a relay drops, opening new pads and ore. Lose a relay and everything past it is cut off.
+- Extractors fill with alloy or flux; haulers bring it home for supply now and upgrades later.
+- Drag to look along the lane, pinch to zoom, or use the lane strip to jump.
+- Keyboard: 1 to 6 send troops, space toggles Hold and Advance, arrows move the view, P pauses.
+
+Between operations the home base trains reserves, upgrades squads and turrets, and researches doctrine.
+The campaign is 5 planets with 3 operations each. Progress is saved in the browser.
+
+## Code
+
+- `js/data/data.js`: every unit, turret, enemy, planet, operation and research entry
+- `js/sim/battle.js`: the battle simulation, with no rendering in it (`BAL` holds the tuning)
+- `js/core/`: campaign save and synthesised audio
+- `js/gfx/`: renderer and post chain, terrain, effects, procedural models, the three 3D views
+- `js/ui/`: in-battle HUD and menu screens
+- `tools/balance.mjs`: a bot that plays the campaign headlessly, `node tools/balance.mjs`
+
+Three.js (MIT) is vendored in `vendor/`. Saira fonts are under the SIL Open Font License.

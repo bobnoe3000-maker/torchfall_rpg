@@ -1,0 +1,134 @@
+@font-face{font-family:"Saira C";font-weight:500;src:url(../fonts/saira-condensed-latin-500-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Saira C";font-weight:700;src:url(../fonts/saira-condensed-latin-700-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Saira X";font-weight:800;src:url(../fonts/saira-extra-condensed-latin-800-normal.woff2) format("woff2");font-display:swap}
+/* Panels are hull plate: pale, chamfered, inked dark. The world behind stays saturated. */
+:root{--hull:#e4ebec;--hull2:#cdd8da;--hull3:#b4c2c6;--ink:#121c22;--ink2:#46565e;--teal:#077f74;--aqua:#4ff2de;--thrum:#e01e4f;--ember:#c2540a;--violet:#5b43c4;--dark:rgba(12,20,25,.78);
+  --t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--cut:10px}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0d1418;color:#eef5f5;font:500 16px/1.3 "Saira C",system-ui,sans-serif;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#ui{position:fixed;inset:0;pointer-events:none}
+#ui button,#ui .hit{pointer-events:auto}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
+svg.i{width:1.15em;height:1.15em;fill:currentColor;flex:none;vertical-align:-.2em}
+.num,.big{font-family:"Saira X","Saira C",sans-serif;font-weight:800;font-variant-numeric:tabular-nums}
+.cut{clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+#boot{position:fixed;inset:0;background:#0d1418;display:grid;place-content:center;gap:14px;text-align:center;transition:opacity .6s;z-index:9;font:800 44px "Saira X",sans-serif;letter-spacing:.2em;text-indent:.2em}
+#boot i{height:3px;background:linear-gradient(90deg,var(--aqua) 50%,#24343a 0);background-size:200% 100%;animation:load 1.1s infinite linear}
+@keyframes load{from{background-position:100% 0}to{background-position:-100% 0}}
+.btn{min-height:52px;padding:0 20px;display:inline-flex;align-items:center;justify-content:center;gap:9px;background:var(--hull);color:var(--ink);font:800 23px/1 "Saira X",sans-serif;letter-spacing:.03em;transition:transform .08s,filter .15s}
+.btn:active{transform:scale(.97);filter:brightness(.88)}
+.btn.go{background:var(--aqua)}.btn.war{background:#ff5a78}.btn.dim{background:var(--hull3)}
+.btn[disabled]{opacity:.5;cursor:default}
+.btn small{font:700 16px "Saira C"}
+.ghost{min-height:48px;padding:0 16px;background:var(--dark);color:#eef5f5;font:700 17px "Saira C";display:inline-flex;align-items:center;gap:8px;justify-content:center}
+.sq{width:48px;height:48px;background:var(--dark);display:grid;place-items:center;font:800 20px "Saira X"}
+.sq svg{width:24px;height:24px}
+.on-dark{text-shadow:0 1px 3px rgba(0,0,0,.7),0 0 14px rgba(0,0,0,.45)}
+/* title */
+.title{position:absolute;inset:0;padding:calc(var(--t) + 26px) calc(var(--r) + 24px) calc(var(--b) + 26px) calc(var(--l) + 24px);display:flex;flex-direction:column;justify-content:space-between}
+.title h1{font:800 min(31vw,168px)/.8 "Saira X";letter-spacing:-.005em;margin-left:-.03em}
+.title p{font-size:20px;line-height:1.28;max-width:19em;margin-top:16px}
+.title .acts{display:flex;flex-direction:column;gap:10px;max-width:420px}
+.title .acts .btn{min-height:62px;font-size:28px}
+/* resources */
+.top{position:absolute;left:calc(var(--l) + 10px);right:calc(var(--r) + 10px);top:calc(var(--t) + 8px);display:flex;gap:8px;align-items:center}
+.res{display:flex;background:var(--dark);height:48px;align-items:center;padding:0 14px;gap:16px;flex:0 1 auto;font-size:21px}
+.res span{display:flex;align-items:center;gap:5px;white-space:nowrap}.res .a svg{color:#ffb765}.res .f svg{color:#b9a5ff}.res .n svg{color:var(--aqua)}
+[hidden]{display:none!important}
+.sp{flex:1}.hud-top .sp{flex:0}
+/* base */
+.lab{position:absolute;transform:translate(-50%,-50%);background:var(--dark);min-height:44px;padding:0 13px;font:700 17px "Saira C";display:flex;align-items:center;gap:7px;white-space:nowrap;left:0;top:0;will-change:transform}
+.lab b{font:800 17px "Saira X";color:var(--aqua)}.lab.up::after{content:"";width:9px;height:9px;background:#ffb765;transform:rotate(45deg)}
+.basefoot{position:absolute;left:calc(var(--l) + 14px);right:calc(var(--r) + 14px);bottom:calc(var(--b) + 16px);display:flex;flex-direction:column;gap:9px;align-items:stretch}
+.basefoot .btn{min-height:64px;justify-content:space-between;padding:0 20px;font-size:27px;text-align:left}.basefoot .btn small{display:block;color:#0b4a45;margin-top:3px}
+.queue{background:var(--dark);padding:9px 14px;font-size:17px;display:flex;gap:12px;align-items:center}.queue .bar{flex:1}
+.bar{height:7px;background:rgba(120,150,160,.35);position:relative;overflow:hidden}.bar i{position:absolute;inset:0;background:var(--aqua);transform-origin:0 0}
+/* sheets */
+.sheet{position:absolute;left:calc(var(--l) + 8px);right:calc(var(--r) + 8px);bottom:calc(var(--b) + 8px);max-height:72%;background:var(--hull);color:var(--ink);display:flex;flex-direction:column;pointer-events:auto;animation:up .24s cubic-bezier(.2,.8,.2,1);--cut:16px}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sheet header{display:flex;align-items:center;gap:10px;padding:14px 8px 8px 20px}
+.sheet h2{font:800 34px/1 "Saira X";flex:1}.sheet h2 em{font-style:normal;color:var(--teal);margin-left:8px}
+.sheet header button{width:48px;height:48px;display:grid;place-items:center}
+.sheet .body{overflow:auto;padding:0 18px 20px 20px;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.sheet p{color:var(--ink2);font-size:17px;margin-bottom:12px;max-width:34em}
+.tabs{display:flex;gap:4px;padding:0 20px 12px}.tabs button{flex:1;min-height:46px;background:var(--hull2);font:700 18px "Saira C";color:var(--ink2)}.tabs button.on{background:var(--ink);color:#fff}
+.row{display:grid;grid-template-columns:76px 1fr auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:2px solid var(--hull2)}
+.row img{width:76px;height:76px;object-fit:contain;background:var(--hull3)}
+.row h3{font:800 23px/1.05 "Saira X"}.row h3 em{font:700 16px "Saira C";font-style:normal;color:var(--teal);margin-left:6px}
+.row .d{font-size:16px;color:var(--ink2);line-height:1.22}
+.row .st{display:flex;gap:4px 12px;flex-wrap:wrap;font-weight:700;font-size:16px;margin-top:2px}.row .st i{font-style:normal;color:var(--teal)}
+.row.lock{opacity:.62}.row.lock img{filter:brightness(0) opacity(.45)}
+.buy{min-width:88px;min-height:56px;background:var(--ink);color:#fff;padding:6px 10px;font:700 17px/1.15 "Saira C";display:flex;flex-direction:column;align-items:center;justify-content:center;--cut:8px}
+.buy .c{display:flex;gap:7px;font:800 17px "Saira X"}.buy .c svg{width:.95em}.buy .c .a svg{color:#ffb765}.buy .c .f svg{color:#b9a5ff}.buy .c .n svg{color:var(--aqua)}
+.buy[disabled]{background:var(--hull2);color:var(--ink2)}.buy[disabled] .no{color:var(--thrum)}
+.kv{display:grid;grid-template-columns:1fr auto auto;gap:0 16px;font-size:18px;margin-bottom:14px}.kv>*{padding:8px 0;border-top:2px solid var(--hull2)}.kv b{font:800 21px "Saira X"}.kv b+b{color:var(--teal)}
+.sheet .btn{width:100%;background:var(--ink);color:#fff}.sheet .btn[disabled]{background:var(--hull2);color:var(--ink2)}
+.sheet .btn .c{display:flex;gap:10px;font-size:20px}.sheet .btn .a svg{color:#ffb765}.sheet .btn .f svg{color:#b9a5ff}.sheet .btn .n svg{color:var(--aqua)}
+.tree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 8px;margin-bottom:12px}
+.tree h4{font:800 19px "Saira X";text-align:center;color:var(--ink2);margin-bottom:-8px}
+.node{min-height:58px;padding:5px 6px;background:var(--hull2);font:700 16px/1.1 "Saira C";position:relative;display:grid;place-items:center;text-align:center;--cut:0px;color:var(--ink2)}
+.node.r1::before{content:"";position:absolute;left:50%;top:-16px;width:4px;height:16px;margin-left:-2px;background:var(--hull3)}
+.node.open{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--teal)}.node.done{background:var(--teal);color:#fff}.node.done::before{background:var(--teal)}.node.cur{outline:3px solid var(--ink);outline-offset:1px}
+.detail{background:var(--hull2);padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;position:sticky;bottom:-20px;margin-bottom:-8px}.detail h3{font:800 23px "Saira X"}.detail p{margin:0;font-size:17px}
+/* star map */
+.map{position:absolute;left:calc(var(--l) + 16px);right:calc(var(--r) + 16px);bottom:calc(var(--b) + 16px);display:flex;flex-direction:column;gap:12px}
+.map h2{font:800 58px/.86 "Saira X"}.map .sub{font-size:19px;color:var(--aqua);font-weight:700}.map .txt{font-size:18px;max-width:30em}
+.dots{display:flex;gap:4px;align-items:center;margin-left:-8px}.dots button{width:44px;height:44px;display:grid;place-items:center}.dots i{width:12px;height:12px;border:2px solid #fff;transform:rotate(45deg);opacity:.6}.dots .on i{background:var(--aqua);border-color:var(--aqua);opacity:1;width:16px;height:16px}.dots .clr i{background:#fff}
+.ops{display:flex;gap:7px}.op{flex:1;min-height:94px;background:var(--dark);padding:11px 11px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;font-size:16px;min-width:0}
+.op b{font:800 21px/1 "Saira X";display:block}.op.on{background:var(--hull);color:var(--ink)}.op.lock{opacity:.6}.stars{display:flex;gap:2px;font-size:17px}.stars svg{opacity:.3}.stars svg.y{opacity:1;color:#ffb765}.op.on .stars svg.y{color:var(--ember)}
+.brief{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:18px;font-weight:700}.brief span{display:flex;gap:5px;align-items:center}.brief .a svg{color:#ffb765}.brief .f svg{color:#b9a5ff}.brief .n svg{color:var(--aqua)}
+.map .btn{min-height:64px;font-size:28px}
+/* battle */
+.hud-top{position:absolute;left:calc(var(--l) + 8px);right:calc(var(--r) + 8px);top:calc(var(--t) + 6px);display:flex;gap:7px;align-items:flex-start}
+.supply{background:var(--hull);color:var(--ink);height:54px;padding:0 15px 0 12px;display:flex;align-items:center;gap:7px;font-size:34px;line-height:1;min-width:98px}.supply svg{width:25px;height:25px;color:var(--teal)}
+.war{flex:1;background:var(--dark);height:54px;padding:6px 12px;min-width:0;display:flex;flex-direction:column;justify-content:space-between;max-width:340px}
+.war div{display:flex;justify-content:space-between;font-size:16px;line-height:1.1;font-weight:700;white-space:nowrap;gap:8px}.war .bar i{background:#ff5a78}.war .th{color:#ff8ea2}
+.lane{position:absolute;pointer-events:auto;left:calc(var(--l) + 4px);top:calc(var(--t) + 78px);width:48px;height:min(40%,330px);touch-action:none}
+.lane canvas{width:100%;height:100%;display:block}
+.core{position:absolute;right:calc(var(--r) + 8px);top:calc(var(--t) + 68px);background:var(--dark);padding:7px 11px;width:118px;font-size:15px;font-weight:700}.core div{display:flex;justify-content:space-between;margin-bottom:4px}
+.foot{position:absolute;left:calc(var(--l) + 7px);right:calc(var(--r) + 7px);bottom:calc(var(--b) + 8px);display:flex;flex-direction:column;gap:7px}
+.orders{display:flex;gap:7px;align-items:flex-end}
+.stance{display:flex;flex:1;max-width:300px}.stance button{flex:1;height:54px;background:var(--dark);font:800 22px "Saira X";display:flex;align-items:center;justify-content:center;gap:7px}.stance button.on{background:var(--aqua);color:var(--ink)}.stance button.on.adv{background:#ffb04d}
+.abil{width:64px;height:54px;background:var(--hull);color:var(--ink);display:grid;place-items:center;position:relative;overflow:hidden}.abil svg{width:32px;height:32px}.abil.arm{background:#ffb04d}
+.cdv{position:absolute;inset:0;background:rgba(14,24,30,.74);transform-origin:50% 100%;pointer-events:none}.abil .s,.card .s{position:absolute;inset:0;display:grid;place-items:center;font:800 26px "Saira X";color:#fff;pointer-events:none}
+.cards{display:flex;gap:6px;align-items:flex-end}
+.col{flex:1;min-width:0;max-width:112px;display:flex;flex-direction:column;gap:5px}
+.card{width:100%;height:102px;background:var(--hull);color:var(--ink);position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;--cut:8px;transition:transform .08s}
+.card:active{transform:scale(.95)}.card img{position:absolute;top:1px;left:50%;width:66px;height:66px;transform:translateX(-50%);object-fit:contain;pointer-events:none}
+.card .nm{position:absolute;bottom:22px;left:0;right:0;background:var(--hull);padding:0 0 3px;font:700 14px/1 "Saira C";text-align:center;white-space:nowrap}.card .ct{position:relative;font:800 19px/22px "Saira X";display:flex;gap:3px;align-items:center;background:var(--ink);color:#fff;width:100%;justify-content:center}.card .ct svg{width:14px;color:var(--aqua)}
+.card.poor img{filter:grayscale(.8) opacity(.55)}.card.poor .ct{background:var(--hull3);color:var(--thrum)}
+.drop{height:44px;background:#ffb04d;color:var(--ink);font:800 19px "Saira X";display:flex;align-items:center;justify-content:center;gap:4px}.drop svg{width:19px;height:19px}
+.sel{background:var(--hull);color:var(--ink);padding:12px 14px;pointer-events:auto;display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;--cut:12px;animation:up .16s}
+.sel h3{font:800 27px/1 "Saira X"}.sel h3 em{font-style:normal;color:var(--teal)}.sel p{font-size:16px;color:var(--ink2);line-height:1.22}.sel .b{display:flex;gap:7px;grid-column:1/-1}.sel .b .btn{flex:1;background:var(--ink);color:#fff;font-size:20px;padding:0 10px}.sel .b .btn.dim{background:var(--hull3);color:var(--ink);flex:0 1 38%}.sel .b .btn[disabled]{background:var(--hull2);color:var(--ink2)}
+.sel .x{width:44px;height:44px;display:grid;place-items:center;margin:-8px -8px -8px 0}
+.hint{position:absolute;left:calc(var(--l) + 62px);right:calc(var(--r) + 12px);top:calc(var(--t) + 132px);margin:auto;max-width:400px;background:var(--hull);color:var(--ink);padding:12px 16px;font-size:18px;line-height:1.25;animation:up .3s}.hint b{display:block;font:800 23px/1.05 "Saira X"}
+.shout{position:absolute;left:0;right:0;top:31%;text-align:center;pointer-events:none;animation:shout 2.6s forwards}.shout b{display:block;font:800 min(15vw,76px)/.86 "Saira X"}.shout span{font-size:20px;font-weight:700}.shout.bad b{color:#ff6b86}.shout.good b{color:var(--aqua)}
+@keyframes shout{0%{opacity:0;transform:scale(1.35)}10%{opacity:1;transform:none}78%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+.card0{position:absolute;left:0;right:0;bottom:24%;text-align:center;pointer-events:none;animation:shout 3.1s forwards}.card0 b{display:block;font:800 min(20vw,104px)/.84 "Saira X"}.card0 span{font-size:21px;font-weight:700}
+.pop{position:absolute;left:0;top:0;font:800 23px "Saira X";color:#ffd08f;animation:pop 1.2s forwards;pointer-events:none}@keyframes pop{to{margin-top:-54px;opacity:0}}
+.modal{touch-action:pan-y;position:absolute;inset:0;background:rgba(9,15,19,.66);display:grid;place-items:center;pointer-events:auto;padding:calc(var(--t) + 16px) 16px calc(var(--b) + 16px);animation:fade .25s;overflow:auto}@keyframes fade{from{opacity:0}}
+.plate{background:var(--hull);color:var(--ink);width:min(430px,100%);padding:22px 22px 20px;--cut:18px;display:flex;flex-direction:column;gap:12px}
+.plate h2{font:800 52px/.86 "Saira X"}.plate h2.bad{color:var(--thrum)}.plate p{font-size:18px;color:var(--ink2)}.plate .stars{font-size:44px;gap:6px;color:var(--ember)}.plate .stars svg.y{color:var(--ember);animation:star .4s backwards}.plate .stars svg:nth-child(2){animation-delay:.2s}.plate .stars svg:nth-child(3){animation-delay:.4s}@keyframes star{from{transform:scale(2.6);opacity:0}}
+.gain{display:flex;gap:8px}.gain div{flex:1;background:var(--hull2);padding:9px 10px;font-size:16px;font-weight:700;color:var(--ink2)}.gain b{display:flex;align-items:center;gap:5px;font:800 28px/1.1 "Saira X";color:var(--ink)}.gain .a svg{color:var(--ember)}.gain .f svg{color:var(--violet)}.gain .n svg{color:var(--teal)}
+.plate .btn{width:100%;background:var(--ink);color:#fff}.plate .btn.go{background:var(--aqua);color:var(--ink)}.plate .btn.dim{background:var(--hull2);color:var(--ink)}.plate .acts{display:flex;flex-direction:column;gap:8px}.plate .two{display:flex;gap:8px}
+.toast{position:absolute;left:50%;top:calc(var(--t) + 66px);transform:translateX(-50%);background:var(--hull);color:var(--ink);padding:10px 16px;font-weight:700;font-size:17px;animation:toast 2s forwards;text-align:center}@keyframes toast{0%{opacity:0}10%,80%{opacity:1}to{opacity:0}}
+/* landscape */
+@media (orientation:landscape){
+  .hud-top .sp{flex:1}
+  .title h1{font-size:min(19vw,34vh,190px)}.title .acts{flex-direction:row;max-width:none}.title .acts .btn{padding:0 34px;min-height:56px}
+  .sheet{left:auto;top:calc(var(--t) + 8px);width:min(480px,56%);max-height:none}
+  .basefoot{right:auto;width:min(360px,44%)}.basefoot .btn{min-height:58px}
+  .map{right:auto;width:min(480px,56%);gap:8px}.map h2{font-size:44px}.op{min-height:72px;padding:8px 10px}.map .btn{min-height:54px}
+  .lane{left:calc(var(--l) + 330px);right:calc(var(--r) + 122px);top:calc(var(--t) + 8px);width:auto;height:48px;max-width:560px}
+  .hud-top{pointer-events:none}.hud-top .war{flex:0 1 215px}
+  .foot{flex-direction:row;align-items:flex-end;justify-content:space-between}.orders{order:2;flex:none}.stance button{width:104px}.cards{flex:0 1 560px}.col{flex-direction:column}.card{height:88px}.card img{width:54px;height:54px}
+  .foot.has .orders{display:none}.sel{width:min(430px,60vw)}
+  .core{top:auto;right:calc(var(--r) + 8px);bottom:calc(var(--b) + 72px)}
+  .hint{top:calc(var(--t) + 68px);left:calc(var(--l) + 8px);right:auto;margin:0;max-width:300px}
+  .shout{top:24%}.card0{bottom:30%}.plate{width:min(600px,100%);gap:8px;padding:14px 20px}.plate h2{font-size:38px}.plate .stars{font-size:30px}.plate p{font-size:17px}.plate .btn{min-height:48px}.plate .acts,.plate .list{display:grid!important;grid-template-columns:1fr 1fr}.title p{max-width:15em}
+}
+@media (max-height:420px) and (orientation:landscape){.map .txt{display:none}.card{height:80px}.card img{width:46px;height:46px}.sheet h2{font-size:28px}}
+@media (min-width:700px) and (orientation:portrait){.sheet,.basefoot,.map,.foot{max-width:640px;margin:0 auto}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}.shout,.card0,.toast,.pop{animation:hold 2.4s forwards!important;animation-duration:2.4s!important}@keyframes hold{0%,95%{opacity:1}to{opacity:0}}}

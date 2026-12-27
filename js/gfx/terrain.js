@@ -1,0 +1,78 @@
+/* Canyon terrain whose surface is infested beyond the front line and clean behind it. */
+import {T,noiseTex,lin} from './engine.js';
+import {SEC} from '../sim/battle.js';
+export const makeRng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};
+export class Lane{ // lane space (s,u) ↔ world space
+  constructor(seed,len){const r=makeRng(seed);this.len=len;this.a=[r()*6,r()*6,r()*6,r()*6];this.k=2.6+r()*1.6;}
+  cx(s){const f=Math.min(1,Math.max(0,(s-6)/24));return f*(Math.sin(s*.052+this.a[0])*this.k+Math.sin(s*.023+this.a[1])*this.k*1.2);}
+  n(x,z){const a=this.a;return Math.sin(x*.21+a[2]+Math.sin(z*.17)*1.3)*Math.sin(z*.19+a[3]+Math.sin(x*.13)*1.2);}
+  h(s,u){
+    const z=-s,x=this.cx(s)+u,au=Math.abs(u),e=12.2+this.n(x*.7,z*.8)*1.7+Math.sin(z*.33+(u>0?2:0)+this.a[0])*.7;
+    const w=Math.min(1,Math.max(0,(au-e)/3.6)),w2=Math.min(1,Math.max(0,(au-e-6)/5));
+    const ter=w*w*(3-2*w)*4.6+w2*w2*(3-2*w2)*(5+this.n(x*.3,z*.3)*3.5);
+    return this.n(x*1.6,z*1.6)*.14*(1-w)+ter+w*this.n(x*2.1,z*1.9)*.7+Math.max(0,au-26)*.12;
+  }
+  w(s,u,y=0){return [this.cx(s)+u,this.h(s,u)+y,-s];}
+  inv(x,z){const s=-z;return {s,u:x-this.cx(s)};}
+}
+export function terrain(lane,pal,glow,opt={}){
+  const L=lane.len,z0=-34,z1=L+62,W=46,nx=opt.low?70:104,nz=Math.round((z1-z0)/(opt.low?1.3:.9));
+  const g=new T.BufferGeometry(),P=new Float32Array((nx+1)*(nz+1)*3),A=new Float32Array((nx+1)*(nz+1)*2),I=[];
+  for(let j=0,k=0;j<=nz;j++)for(let i=0;i<=nx;i++,k++){
+    const q=i/nx*2-1,u=Math.sign(q)*Math.pow(Math.abs(q),1.35)*W,s=z0+(z1-z0)*j/nz;
+    P[k*3]=lane.cx(s)+u;P[k*3+1]=lane.h(s,u);P[k*3+2]=-s;A[k*2]=s;A[k*2+1]=u;
+    if(i<nx&&j<nz){const a=k,b=k+1,c=k+nx+1,d=c+1;I.push(a,b,c,b,d,c);}
+  }
+  g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('aL',new T.BufferAttribute(A,2));g.setIndex(I);g.computeVertexNormals();
+  const u={t:{value:0},front:{value:0},nz:{value:noiseTex()},cLow:{value:lin(pal.low)},cHigh:{value:lin(pal.high)},cRock:{value:lin(pal.rock)},cStr:{value:lin(pal.strata)},cGlow:{value:lin(glow)},cUs:{value:lin('#4ff2de')},lava:{value:opt.lava||0},over:{value:0}};
+  const m=new T.MeshStandardMaterial({roughness:.94,metalness:0});
+  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,u);
+    sh.vertexShader='attribute vec2 aL;varying vec2 vL;varying vec3 vW,vN2;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvL=aL;vW=position;vN2=normal;');
+    sh.fragmentShader=`varying vec2 vL;varying vec3 vW,vN2;uniform float t,front,lava,over;uniform sampler2D nz;uniform vec3 cLow,cHigh,cRock,cStr,cGlow,cUs;vec3 gEm;float gBx,gBz;\n`+sh.fragmentShader
+      .replace('#include <color_fragment>',`
+      vec4 n1=texture2D(nz,vW.xz*.0105),n2=texture2D(nz,vW.xz*.047+.3),n3=texture2D(nz,vW.xz*.19);
+      vec3 ns=normalize(vN2);float sl=smoothstep(.12,.42,1.-ns.y+(n2.g-.5)*.12);
+      vec4 w1=texture2D(nz,vec2(vW.z*.05,vW.y*.09)),w2=texture2D(nz,vec2(vW.x*.05,vW.y*.09));vec4 wl=mix(w1,w2,step(.7,abs(ns.z)));
+      float band=smoothstep(.35,.65,sin(vW.y*2.3+n2.r*5.)*.5+.5);
+      vec4 n4=texture2D(nz,vW.xz*.41);vec3 flo=mix(cLow,cHigh,smoothstep(.3,.75,n1.r*.55+n2.g*.45)*.7)*(.62+n3.g*.42+n4.g*.3);flo*=mix(.74,1.,smoothstep(.0,.13,n2.b+n4.g*.05));flo*=mix(.86,1.,smoothstep(.02,.16,n4.b));
+      vec3 rok=mix(cRock,cStr,band*.75)*(.5+wl.g*.95);
+      vec3 col=mix(flo,rok,sl);col*=mix(.78,1.08,smoothstep(-.3,1.2,vW.y+n2.r));
+      float au=abs(vL.y),sd=vL.x-front;
+      float inf=smoothstep(-2.5,2.5,sd+(n1.g-.5)*13.+(n2.r-.5)*7.);
+      float road=smoothstep(4.4,3.2,au+(n2.g-.5)*1.4);col=mix(col,col*.66+vec3(.012),road*.6*(1.-sl));
+      // ground the Thrum own: dark, wet, veined
+      float vein=(smoothstep(.075,.0,n2.b)+smoothstep(.2,.0,n2.b)*.16)*(1.-sl*.5)*smoothstep(.3,.62,n1.g+.12);
+      float pulse=.45+.55*sin(t*1.7+n1.r*22.-vL.x*.16);
+      vec3 skin=mix(vec3(.03,.017,.04),cGlow*.035+vec3(.05,.026,.06),n2.a*.7+n4.g*.4)+col*.2;
+      col=mix(col,skin,inf*.9);
+      gEm=cGlow*vein*inf*(.16+1.05*pulse*pulse);
+      float edge=inf*(1.-inf)*4.;gEm+=cGlow*edge*edge*(.05+.3*n4.g*n3.g);
+      // ground we hold: supply line running out to the front
+      float us=(1.-inf)*step(1.,vL.x)*(1.-sl);
+      float ln=smoothstep(.09,.03,abs(au-3.75));float dash=step(.42,fract(vL.x*.25-t*.55));
+      float ch=smoothstep(.12,.0,abs(fract(vL.x*.125-t*.22+au*.09)-.5)-.03)*smoothstep(1.5,.9,au);
+      gEm+=cUs*us*(ln*dash*(1.3+over)+ch*(.32+over*.6));
+      col+=lava*0.;gEm+=vec3(1.,.26,.04)*lava*smoothstep(.085,.0,n1.b)*smoothstep(8.5,11.,au)*(1.-sl)*(1.6+sin(t+n1.r*20.)*.6);
+      diffuseColor.rgb=col;gBx=inf;`)
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(roughness,.5,gBx*.7);')
+      .replace('#include <normal_fragment_maps>',`{float e=.35,k=.047;vec2 q=vW.xz*k+.3;float h0=n2.g,hx=texture2D(nz,q+vec2(e*k,0.)).g,hz=texture2D(nz,q+vec2(0.,e*k)).g;float g0=n3.g,gx=texture2D(nz,(vW.xz+vec2(.12,0.))*.19).g,gz=texture2D(nz,(vW.xz+vec2(0.,.12))*.19).g;
+        vec3 b=vec3((h0-hx)*1.9+(g0-gx)*.8,0.,(h0-hz)*1.9+(g0-gz)*.8)*(1.+sl);normal=normalize(normal+(viewMatrix*vec4(b,0.)).xyz);}`)
+      .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=gEm;');
+  };
+  const mesh=new T.Mesh(g,m);mesh.receiveShadow=true;mesh.frustumCulled=false;return {mesh,u};
+}
+export function sky(pal,opt={}){
+  const u={a:{value:lin(pal.zen)},b:{value:lin(pal.sky)},c:{value:lin(pal.fog)},t:{value:0},st:{value:opt.stars??.6},p1:{value:lin(opt.planet||pal.flora)},pd:{value:new T.Vector3(...(opt.dir||[-.45,.34,-.82])).normalize()},pr:{value:opt.size??.2},nz:{value:noiseTex()},sun:{value:new T.Vector3(...(opt.sun||[.5,.5,-.6])).normalize()}};
+  const m=new T.Mesh(new T.SphereGeometry(420,40,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:u,
+    vertexShader:'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);gl_Position=p.xyww;}',
+    fragmentShader:`varying vec3 d;uniform vec3 a,b,c,p1,pd,sun;uniform float t,st,pr;uniform sampler2D nz;float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
+    void main(){vec3 n=normalize(d);float y=n.y;vec3 k=mix(c,b,smoothstep(-.02,.13,y));k=mix(k,a,smoothstep(.08,.6,y));
+    vec2 q=n.xz/(abs(n.y)+.25);float cl=texture2D(nz,q*.12+t*.0016).r*texture2D(nz,q*.31-t*.002).g;k+=b*smoothstep(.2,.48,cl)*.45*smoothstep(0.,.25,y);
+    vec3 g=floor(n*170.);float s=step(.9972,h(g))*smoothstep(.1,.5,y)*st;k+=vec3(s)*(1.2+h(g+3.)*3.);
+    k+=vec3(1.,.86,.7)*pow(max(0.,dot(n,sun)),220.)*3.;k+=b*pow(max(0.,dot(n,sun)),7.)*.4;
+    float cs=dot(n,pd);float R=cos(pr);if(pr>0.){float r=acos(clamp(cs,-1.,1.))/pr;if(r<1.){vec3 rt=normalize(cross(vec3(0.,1.,0.),pd)),up=cross(pd,rt);vec3 sn=vec3(dot(n,rt),dot(n,up),0.)/sin(pr);sn.z=sqrt(max(0.,1.-dot(sn.xy,sn.xy)));float li=max(0.,dot(sn,normalize(vec3(.7,.5,.35))));float tx=texture2D(nz,vec2(sn.x*.3,sn.y*1.1)*.5+.2).r;vec3 pc=p1*(.3+tx)*li*1.15+p1*pow(1.-sn.z,3.)*li*1.3;k=mix(pc+k*.35,k,smoothstep(.985,1.,r));}
+      else k+=p1*exp(-(r-1.)*16.)*.35;}
+    gl_FragColor=vec4(k,1.);}`}));
+  m.frustumCulled=false;m.renderOrder=-10;return {mesh:m,u};
+}
+export {SEC};
