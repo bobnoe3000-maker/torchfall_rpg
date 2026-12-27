@@ -23,7 +23,7 @@ export const FOES={
   burster:{n:'Burster',c:3.2,hp:60,dmg:75,rate:9,range:1.6,speed:6.2,r:.6,splash:3,suicide:1},
   carapace:{n:'Carapace',c:9,hp:440,armor:5,dmg:30,rate:.8,range:2,speed:2.5,r:1.2},
   matron:{n:'Matron',c:28,hp:1500,armor:4,dmg:42,rate:.5,range:9,splash:2.4,speed:1.9,r:1.9,fx:'acid',brood:5},
-  herald:{n:'Herald',c:999,hp:4600,armor:6,dmg:54,rate:.75,range:12,splash:3,speed:1.5,r:2.9,fx:'acid',brood:4,boss:1},
+  herald:{n:'Herald',c:999,hp:4000,armor:6,dmg:48,rate:.75,range:12,splash:3,speed:1.5,r:2.9,fx:'acid',brood:4,boss:1},
 };
 export const PLANETS=[
   {id:'khepri',n:'Khepri IV',sub:'The first foothold',d:'Rust canyons at the edge of Thrum space. The hives here are young and thin.',foes:['skitter','spitter'],
@@ -45,7 +45,7 @@ export const PLANETS=[
 const OPN=[['Landfall','Dry Vein','The Red Stair'],['Spore Gate','Lantern Deep','Mother Root'],['White Shelf','Glass Teeth','The Undertow'],['Cinder Road','Slag Harbor','Anvil Heart'],['First Skin','The Gullet','The Thrum']];
 export const OPS=PLANETS.flatMap((p,pi)=>[0,1,2].map(o=>({
   id:pi*3+o,planet:pi,op:o,n:OPN[pi][o],sectors:Math.min(7,3+o+(pi>=2?1:0)),
-  diff:[1,1.16,1.26][o]*Math.pow(1.43,pi),boss:o===2,seed:101+pi*37+o*11,
+  diff:[1,1.16,1.26][o]*[1,1.43,2.0,2.6,3.05][pi],boss:o===2,seed:101+pi*37+o*11,
   reward:{alloy:Math.round((160+90*o)*Math.pow(1.55,pi)),flux:Math.round((50+30*o)*Math.pow(1.55,pi)),intel:3+o+pi},
 })));
 /* research: b=branch, r=row. cost in intel (and flux). fx keys are read by meta.mods() */
