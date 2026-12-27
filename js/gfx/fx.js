@@ -15,17 +15,17 @@ const add={transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMap
 const alpha={transparent:true,depthWrite:false,toneMapped:false};
 export class Fx{
   constructor(scene){
-    this.t=0;const u=this.u={t:{value:0},nz:{value:noiseTex()}};
-    const SV=`attribute vec3 aP,aV;attribute vec4 aT,aC;uniform float t;varying vec2 v;varying vec4 c;varying float k,kd,sd;
+    this.t=0;const u=this.u={t:{value:0},nz:{value:noiseTex()},gy:{value:-1e6}}; // gy: ground height, so big puffs fade out where they meet it
+    const SV=`attribute vec3 aP,aV;attribute vec4 aT,aC;uniform float t;varying vec2 v;varying vec4 c;varying float k,kd,sd,wy,kw;
       void main(){float a=t-aT.x;k=a/aT.y;kd=aC.w;sd=fract(aT.x*7.31+aP.x);v=position.xy;c=vec4(aC.rgb,1.);
       if(k<0.||k>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
       float dr=kd>1.5?1.6:kd>.5?1.4:2.6;vec3 p=aP+aV*(1.-exp(-dr*a))/dr;if(kd>1.5)p.y=max(.05,p.y-7.*a*a);else if(kd<.5)p.y-=.6*a*a;
       float s=mix(aT.z,aT.w,kd>.5&&kd<1.5?sqrt(k):k);vec4 m=viewMatrix*vec4(p,1.);
       if(kd>1.5){vec3 w=aV*exp(-dr*a);w.y-=14.*a;vec2 d=(viewMatrix*vec4(w,0.)).xy;float l=length(d)+.001;d/=l;m.xy+=d*position.y*s*(1.+l*.22)+vec2(d.y,-d.x)*position.x*s*.42;}
-      else{float r=sd*6.28+a*(sd-.5)*1.5;m.xy+=mat2(cos(r),sin(r),-sin(r),cos(r))*position.xy*s;}
+      else{float r=sd*6.28+a*(sd-.5)*1.5;vec2 o=mat2(cos(r),sin(r),-sin(r),cos(r))*position.xy*s;m.xy+=o;p.y+=o.x*viewMatrix[1][0]+o.y*viewMatrix[1][1];}wy=p.y;kw=s;
       gl_Position=projectionMatrix*m;}`;
-    const SF=`uniform sampler2D nz;varying vec2 v;varying vec4 c;varying float k,kd,sd;void main(){float r=dot(v,v);if(r>1.)discard;float a;
-      if(kd>.5&&kd<1.5){float n=texture2D(nz,v*.22+sd+k*.05).g;a=smoothstep(1.,.1,r+ (n-.5)*1.1)*(1.-k)*(smoothstep(0.,.12,k))*.62;gl_FragColor=vec4(c.rgb*(.55+n*.9),a);}
+    const SF=`uniform sampler2D nz;varying vec2 v;varying vec4 c;varying float k,kd,sd,wy,kw;uniform float gy;void main(){float r=dot(v,v);if(r>1.)discard;float a;
+      if(kd>.5&&kd<1.5){float n=texture2D(nz,v*.22+sd+k*.05).g;a=smoothstep(1.,.1,r+ (n-.5)*1.1)*(1.-k)*(smoothstep(0.,.12,k))*.62*smoothstep(gy,gy+kw*(.7+sd*.9)+.05,wy);gl_FragColor=vec4(c.rgb*(.55+n*.9),a);}
       else{a=kd>1.5?(1.-r)*(1.-r):exp(-r*4.5)-.011;a*=(1.-k)*(1.-k);gl_FragColor=vec4(c.rgb*a*(1.+2.*(1.-r)),a);}}`;
     const L={aP:3,aV:3,aT:4,aC:4};
     this.add=new Ring(2600,L,new T.ShaderMaterial({vertexShader:SV,fragmentShader:SF,uniforms:u,...add}),12);

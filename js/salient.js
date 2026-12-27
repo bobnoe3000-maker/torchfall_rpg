@@ -8,7 +8,6 @@ import * as Meta from './core/meta.js';
 import {unlock,sfx,mood} from './core/audio.js';
 import {thumbs} from './ui/thumbs.js';
 import {Hud} from './ui/hud.js';
-import {textures} from './ui/tex.js';
 import * as Scr from './ui/screens.js';
 import {el,ui,$} from './ui/dom.js';
 const canvas=document.getElementById('gl');
@@ -29,19 +28,19 @@ function leave(){
 function enter(mode,arg){
   G.mode=mode;Meta.tick();const pl=PLANETS[OPS[Meta.nextOp()].planet];
   if(mode==='title'||mode==='galaxy'){gal??=new GalaxyView(eng);gal.resize();gal.mode=mode;G.view=gal;if(mode==='title'){gal.sel=OPS[Meta.nextOp()].planet;gal.f=gal.sel;gal.tk=1;}else gal.tk=Math.min(gal.tk,.6);G.scr=mode==='title'?Scr.title(host):Scr.galaxy(host,gal);mood(.2);}
-  if(mode==='base'){G.view=new BaseView(eng,pl);G.scr=Scr.base(host,G.view);mood(.1);}
+  if(mode==='base'){G.view=new BaseView(eng,pl);G.scr=Scr.base(host,G.view,arg);mood(.1);}
   if(mode==='battle'){
-    const op=G.op=OPS[arg],b=G.b=new Battle(op,PLANETS[op.planet],Meta.mods()),v=G.view=new BattleView(eng,b);v.intro=1;v.f.s=b.len*.72;v.f.ts=4;v.rate=1;G.introT=2.7;G.hud=null;
-    ui().append(el(`<div class="card0 on-dark"><b>${op.n}</b><span>${b.planet.n}. ${op.sectors} sectors to the hive.</span></div>`));mood(.5);
+    const op=G.op=OPS[arg],b=G.b=new Battle(op,PLANETS[op.planet],Meta.mods()),v=G.view=new BattleView(eng,b);v.intro=1;v.f.s=v.f.ts=0;v.drop=60;G.introT=4.2;G.hud=null;sfx('beam',.7);
+    ui().append(el(`<div class="card0 shade"><b>${op.n}</b><span>${b.planet.n}, ${op.sectors} sectors to the hive</span></div>`));mood(.5);
   }
   if(new URLSearchParams(location.search).has('debug'))console.log('enter',mode);
 }
 function startHud(){
-  $('.card0')?.remove();G.introT=0;const b=G.b;G.hud=new Hud(b,G.view,{teach:G.op.id===0&&Meta.M.cleared[0]===undefined,pause});
+  $('.card0')?.remove();G.introT=0;if(G.view.drop>0)G.view.touchdown();G.view.jump(4);const b=G.b;G.hud=new Hud(b,G.view,{teach:G.op.id===0&&Meta.M.cleared[0]===undefined,pause});
 }
 function pause(){
   if(G.paused||G.b.over)return;G.paused=true;const op=G.op;
-  Scr.options(host,[['Resume',()=>{G.paused=false;},'go'],['Withdraw with cargo',()=>{G.paused=false;G.b.end(false,true);G.done=2.4;}]],'Paused');
+  Scr.options(host,[['Withdraw with cargo',()=>{G.paused=false;G.b.end(false,true);}],['Resume',()=>{G.paused=false;},'go']],'Paused');
 }
 /* ── input ── */
 const P=new Map();let pinch=0,moved=0,start=null;
@@ -53,8 +52,9 @@ canvas.addEventListener('pointermove',e=>{
 });
 const up=e=>{
   if(!P.has(e.pointerId))return;P.delete(e.pointerId);if(e.type==='pointercancel')return;
-  if(G.mode==='battle'){if(!G.hud){if(G.introT>0&&G.introT<2.2)startHud();return;}
-    if(G.hud.aim&&G.view.aimAt){const a=G.view.aimAt;G.b.orbital(a.s,Math.max(-10,Math.min(10,a.u)));G.hud.aim=false;G.view.aimAt=null;}else if(moved<12&&!P.size)G.hud.tapAt(e.clientX,e.clientY);}
+  if(G.mode==='battle'){if(!G.hud){if(G.introT>0&&G.introT<3.6)startHud();return;}
+    if(G.hud.aim&&G.view.aimAt){const a=G.view.aimAt;G.b.orbital(a.s,Math.max(-10,Math.min(10,a.u)));G.hud.aim=false;G.view.aimAt=null;G.hud.close();}else if(moved<12&&!P.size)G.hud.tapAt(e.clientX,e.clientY);}
+  if(G.mode==='base'&&moved<10&&!P.size)G.scr.tapAt(e.clientX,e.clientY);
   if(G.mode==='galaxy'&&start){const d=e.clientX-start.x,q=e.clientY-start.y;if(Math.abs(d)>40&&Math.abs(d)>Math.abs(q))G.scr.swipe(d<0?1:-1);}
 };
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
@@ -69,13 +69,14 @@ export function frame(dt){
   clock.t+=dt;eng.settle(dt);const v=G.view;if(!v)return;const F=eng.fx,ft=G.fadeTo??1;F.fade+=(ft-F.fade)*(1-Math.exp(-dt*12));
   if(G.mode==='battle'){
     const b=G.b,h=G.hud;let k=G.paused?0:dt;
-    if(!h){G.introT-=dt;v.f.ts=4;v.f.s+=(4-v.f.s)*(1-Math.exp(-dt*1.5));if(G.introT<=0)startHud();k=0;}
+    if(!h){G.introT-=dt;const q=Math.max(0,G.introT-1)/3.2,was=v.drop;v.drop=q*q*60;if(was>0&&q<=0)v.touchdown();if(G.introT<=0)startHud();k=0;v.lander(dt);v.fx.step(dt);}else if(v.intro>0)v.intro=Math.max(0,v.intro-dt*1.1);
     if(v.slow>0){v.slow-=dt;k*=.28;}
     if(h){let q=k*h.speed;while(q>0){const s=Math.min(q,1/30);b.step(s);q-=s;}h.hear();if(!G.paused)h.frame(dt);}
     if(b.over&&!G.fin){ // the swarm dies with its hive
       if(b.over.win&&k>0)for(let i=0;i<2;i++){const j=b.foes.findIndex(e=>!e.struct||e.hp>0);if(j>=0&&Math.random()<.5){const e=b.foes[j];b.foes.splice(j,1);b.ev.push({type:'die',e});}}
       G.done+=k;if(G.done===k){h.root.style.display='none';if(b.over.win)v.jump(b.len-8,.9);}
-      if(G.done>2.6){G.fin=1;const g=Meta.settle(G.op,b.over);Scr.results(b,g,G.op,host);}
+      const home=b.over.win||b.over.withdrew;if(home&&v.lift<0&&G.done>2.4){v.lift=0;v.jump(1,.85);v.f.s=1;v.f.u=0;sfx('beam',.8);}
+      if(G.done>(home?4.9:2.6)){G.fin=1;const g=Meta.settle(G.op,b.over);Scr.results(b,g,G.op,host);}
     }
     v.frame(k);b.ev.length=0;
   }else{v.frame(dt);G.scr?.frame(dt);}
@@ -86,7 +87,7 @@ G.frame=frame;G.host=host;
 function boot(s){
   Meta.load();if(s&&s.v===1&&!Meta.clearedCount())Meta.adopt(s);
   try{eng=G.eng=new Engine(canvas,Meta.M.opts.quality);}catch(e){document.getElementById('boot').innerHTML='<p style="font:500 19px system-ui;letter-spacing:0;padding:24px;max-width:26em">This device could not start WebGL 2, which the game needs. Try updating the browser.</p>';return;}
-  textures();thumbs(eng);eng.fx.fade=0;host.go('title');
+  thumbs(eng);eng.fx.fade=0;host.go('title');
   const b=document.getElementById('boot');requestAnimationFrame(()=>{b.style.opacity=0;setTimeout(()=>b.remove(),650);});requestAnimationFrame(loop);
 }
 const hot=window.claude?.hot;hot?.snapshot?.(()=>Meta.M);if(hot?.ready)hot.ready(boot);else boot(hot?.data);

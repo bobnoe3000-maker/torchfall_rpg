@@ -31,7 +31,7 @@ export class Kit{
     if(g.index)g=g.toNonIndexed();const m=new T.Matrix4().compose(V(o.p||[0,0,0]),new T.Quaternion().setFromEuler(new T.Euler(...(o.r||[0,0,0]))),V(Array.isArray(o.s)?o.s:[o.s||1,o.s||1,o.s||1]));
     g.applyMatrix4(m);const P=g.attributes.position,N=g.attributes.normal,c=lin(o.c||'#fff'),q=o.rig||[0,0,0],E=g.attributes.edge,lit=(o.e||0)>.8;let y0=1e9,y1=-1e9;for(let i=0;i<P.count;i++){const y=P.getY(i);y0=Math.min(y0,y);y1=Math.max(y1,y);}
     for(let i=0;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i);this.p.push(x,y,z);this.n.push(N.getX(i),N.getY(i),N.getZ(i));
-      let v=o.v?1+(Math.sin(x*9.1+y*5.3+z*7.7))*o.v:1;if(!lit){v*=.52+.5*(y1-y0>.02?(y-y0)/(y1-y0):1)+.12*Math.max(0,N.getY(i));if(E&&E.getX(i))v=v*1.7+.12;}this.c.push(c.r*v,c.g*v,c.b*v);this.x.push(o.e||0,o.m??.35);this.r.push(q[0],q[1]||0,q[2]||0,o.w?o.w(x,y,z):1);}
+      let v=o.v?1+(Math.sin(x*9.1+y*5.3+z*7.7))*o.v:1;if(!lit){v*=.52+.5*(y1-y0>.02?(y-y0)/(y1-y0):1)+.12*Math.max(0,N.getY(i));if(E&&E.getX(i))v=v*1.25+.05;}this.c.push(c.r*v,c.g*v,c.b*v);this.x.push(o.e||0,(o.m??.35)+(E&&E.getX(i)?2:0));this.r.push(q[0],q[1]||0,q[2]||0,o.w?o.w(x,y,z):1);}
     return this;
   }
   mir(g,o){const f=g.clone();this.add(g,o);const p=o.p||[0,0,0],r=o.r||[0,0,0],q=o.rig;this.add(f,{...o,p:[-p[0],p[1],p[2]],r:[r[0],-r[1],-r[2]],rig:q&&q[0]===1?[1,q[1]+Math.PI,q[2]]:q});return this;}
@@ -62,23 +62,32 @@ if(rt<.5||rt>3.5){transformed.y+=iB.y*abs(sin(iA.x))*.05;}
 #endif
 `;
 export function kitMat(rim,o={}){
-  const u={t:{value:0},rim:{value:lin(rim)},rk:{value:o.rk??.1},org:{value:o.org||0},nz:{value:noiseTex()}};
+  const u={t:{value:0},rim:{value:lin(rim)},rk:{value:o.rk??.1},org:{value:o.org||0},nz:{value:noiseTex()},ps:{value:o.panel??.62}};
   const m=new T.MeshStandardMaterial({vertexColors:true,roughness:o.rough??.62,metalness:1,envMapIntensity:o.env??1});
   const patch=sh=>{Object.assign(sh.uniforms,u);sh.vertexShader=VH+sh.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n'+VB+RN).replace('#include <begin_vertex>','#include <begin_vertex>\n'+RP);};
   m.onBeforeCompile=sh=>{patch(sh);
-    sh.fragmentShader='uniform vec3 rim;uniform float rk,t,org;uniform sampler2D nz;varying vec2 vX;varying float vHit,vDim;varying vec3 vO,vNO;float gM,gR;\n'+sh.fragmentShader
+    sh.fragmentShader='uniform vec3 rim;uniform float rk,t,org,ps;uniform sampler2D nz;varying vec2 vX;varying float vHit,vDim;varying vec3 vO,vNO;float gM,gR;vec2 gQ,gG;float h21(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5);}\n'+sh.fragmentShader
       .replace('#include <color_fragment>',`#include <color_fragment>
-      {vec3 a=abs(vNO);vec2 q=a.y>a.x&&a.y>a.z?vO.xz:a.x>a.z?vO.zy:vO.xy;vec4 n1=texture2D(nz,q*.17+.13),n2=texture2D(nz,q*.63+.4);gM=vX.y;gR=.55+.5*n1.g;
+      {vec3 a=abs(vNO);vec2 q=a.y>a.x&&a.y>a.z?vO.xz:a.x>a.z?vO.zy:vO.xy;vec4 n1=texture2D(nz,q*.17+.13),n2=texture2D(nz,q*.63+.4);float ed=step(1.5,vX.y);gM=vX.y-2.*ed;gR=.5+.5*n1.g;gQ=q;gG=vec2(0.);
       float lit=smoothstep(.3,1.,vX.x);
       if(org<.5){ // painted plate: grime in broad patches, chips down to bare steel
-        float chip=smoothstep(.60,.66,n2.g*.62+n1.g*.45)*(1.-lit);diffuseColor.rgb*=mix(.5+n1.r*.62+n2.r*.36,1.,lit);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.21,.19),chip*.85);gM=mix(gM,.85,chip);gR=mix(gR,.42,chip);
-        float rust=smoothstep(.56,.7,n1.r*.7+n2.g*.35)*(1.-lit);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.72,.5,.36),rust*.6);}
+        // riveted panels: staggered rows, each plate a shade of its own
+        float fw=max(fwidth(q.x),fwidth(q.y)),pf=(1.-smoothstep(ps*.07,ps*.28,fw))*(1.-lit)*(1.-ed)*step(gM,.7)*step(.05,gM);float rw=floor(q.y/ps),pw=ps*(1.1+h21(vec2(rw,3.))*1.9),qx=q.x+h21(vec2(rw,7.))*pw,cw=floor(qx/pw);vec2 e=vec2(fract(qx/pw)*pw,fract(q.y/ps)*ps);
+        float dl=min(min(e.x,pw-e.x),min(e.y,ps-e.y)),lw=max(ps*.028,fw*.75),ln=smoothstep(lw*1.6,lw*.5,dl)*pf,hp=h21(vec2(cw,rw));
+        vec2 rv=vec2(min(e.x,pw-e.x),min(e.y,ps-e.y))-ps*.13;float rvt=smoothstep(ps*.05,ps*.03,length(rv))*pf*step(.45,hp);
+        vec2 ed2=vec2(e.x<pw*.5?-1.:1.,e.y<ps*.5?-1.:1.)*(min(e.x,pw-e.x)<min(e.y,ps-e.y)?vec2(1.,0.):vec2(0.,1.));gG=ed2*smoothstep(lw*3.6,lw*1.2,dl)*pf*-.6;
+        diffuseColor.rgb*=mix(1.,.82+.34*hp,pf)*(1.-ln*.72)*(1.+rvt*.25);gR*=.86+.3*hp;
+        float wr=n2.g*.62+n1.g*.45,chip=max(smoothstep(.69,.73,wr)*step(ps,1.),ed*smoothstep(.40,.52,wr)*(ps>1.?.6:1.))*(1.-lit)*step(gM,.7);diffuseColor.rgb*=mix(.66+n1.r*.5+n2.r*.2,1.,lit);
+        diffuseColor.rgb*=1.-.35*smoothstep(ps*.2,0.,dl)*pf*n2.r;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.33,.32),chip*.9);gM=mix(gM,.9,chip);gR=mix(gR,.36,chip);
+        float rust=smoothstep(.62,.76,n1.r*.7+n2.g*.35)*(1.-lit);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.72,.5,.36),rust*.5);}
       else{ // hide and bone: mottled, ridged, wet in the creases
-        float rg=smoothstep(.05,.35,n2.b);diffuseColor.rgb*=mix((.42+n1.r*.6+n2.g*.45)*mix(.62,1.08,rg),1.,lit*.6);gR=mix(.3,.72,rg);}
+        float rg=smoothstep(.05,.35,n2.b);diffuseColor.rgb*=mix((.42+n1.r*.6+n2.g*.45)*mix(.62,1.08,rg),1.,lit*.6);gR=mix(.24,.66,rg);vec2 k=vec2(.05,0.);float h0=rg*.7+n2.g*.8;vec4 hx=texture2D(nz,(q+k)*.63+.4),hy=texture2D(nz,(q+k.yx)*.63+.4);gG=clamp(vec2(smoothstep(.05,.35,hx.b)*.7+hx.g*.8-h0,smoothstep(.05,.35,hy.b)*.7+hy.g*.8-h0)*1.5,-.8,.8)*(1.-lit*.5);}
       }`)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(gR*roughness*1.35,.18,1.);')
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=gM;')
+      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+      {vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);vec2 qx=dFdx(gQ),qy=dFdy(gQ);vec3 Tq=r1*qx.x+r2*qy.x,Bq=r1*qx.y+r2*qy.y;float iv=inversesqrt(max(max(dot(Tq,Tq),dot(Bq,Bq)),1e-12));if(dot(gG,gG)>1e-5)normal=normalize(normal-(Tq*gG.x+Bq*gG.y)*iv*sign(dot(sx,r1)));}`)
       .replace('#include <emissivemap_fragment>',`float fr=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);totalEmissiveRadiance+=vColor.rgb*vX.x*vDim+rim*fr*rk+vec3(1.,.5,.22)*vHit*.1;`);};
   m.customProgramCacheKey=()=>'kit';
   const dm=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});

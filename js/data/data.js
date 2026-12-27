@@ -52,7 +52,7 @@ export const OPS=PLANETS.flatMap((p,pi)=>[0,1,2].map(o=>({
 export const TECH=[
   {id:'log1',b:0,r:0,n:'Fast loaders',d:'Haulers move 25% faster.',i:2,f:20,fx:{haulSpeed:.25}},
   {id:'log2',b:0,r:1,n:'Deep cores',d:'Extractors yield 30% more.',i:4,f:60,req:'log1',fx:{yield:.3}},
-  {id:'log3',b:0,r:2,n:'Convoy doctrine',d:'Two more haulers on every operation.',i:6,f:120,req:'log2',fx:{haulers:2}},
+  {id:'log3',b:0,r:2,n:'Convoy doctrine',d:'Two more haulers on every mission.',i:6,f:120,req:'log2',fx:{haulers:2}},
   {id:'log4',b:0,r:3,n:'Hardened relays',d:'Relays have 60% more hull.',i:9,f:220,req:'log3',fx:{relayHp:.6}},
   {id:'log5',b:0,r:4,n:'Tether network',d:'Cut-off turrets keep full fire rate.',i:14,f:400,req:'log4',fx:{tether:1}},
   {id:'war1',b:1,r:0,n:'Field plating',d:'Troops have 15% more health.',i:2,f:20,fx:{troopHp:.15}},
@@ -70,10 +70,10 @@ export const BRANCHES=['Logistics','Warfare','Fortification'];
 /* op id that must be cleared before each blueprint appears */
 export const UNLOCK={troops:{rifle:0,bulwark:0,skimmer:2,mantis:4,crawler:7,valkyrie:9},towers:{sentinel:0,arc:0,cryo:1,mortar:3,aegis:5,lance:8}};
 export const BUILDINGS={
-  hq:{n:'Command',d:'Core hull and starting supply for every operation.',max:8},
-  barracks:{n:'Barracks',d:'Train drop reserves and upgrade every squad.',max:8},
-  foundry:{n:'Foundry',d:'Upgrade turret blueprints.',max:1},
-  lab:{n:'Research lab',d:'Turn captured intel into doctrine.',max:1},
+  hq:{n:'Bridge',d:'Tougher landers and more starting supply on every mission.',max:8},
+  barracks:{n:'Troops',d:'Train drop reserves and upgrade every squad.',max:8},
+  foundry:{n:'Turrets',d:'Upgrade turret blueprints.',max:1},
+  lab:{n:'Research',d:'Turn captured intel into doctrine.',max:1},
   refinery:{n:'Refinery',d:'Works while you are away, up to eight hours.',max:8},
-  starport:{n:'Starport',d:'Choose the next operation.',max:1},
+  starport:{n:'Flight deck',d:'Choose the next mission.',max:1},
 };

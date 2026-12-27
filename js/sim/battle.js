@@ -16,7 +16,7 @@ export class Battle{
     this.t=0;this.over=null;this.supply=BAL.supply0+(m.hq-1)*25;
     this.bank={alloy:0,flux:0,intel:0};this.lost=0;this.kills=0;this.peak=0;
     this.friends=[];this.foes=[];this.shots=[];this.ev=[];this.pads=[];this.sectors=[];
-    this.stance='hold';this.waveT=20;this.waveN=0;this.cds={};this.abil={orbital:0,overcharge:0};this.over_t=0;
+    this.stance='hold';this.way=null;this.sqN=0;this.waveT=20;this.waveN=0;this.cds={};this.abil={orbital:0,overcharge:0};this.over_t=0;
     this.reserves={...m.reserves};this.pods=[];this.pending=[];
     this.core=this.struct(0,'core','core',0,0,BAL.coreHp*(1+.18*(m.hq-1)),{r:3.4,sector:0});
     for(let k=0;k<=this.n;k++)this.mkSector(k);
@@ -52,13 +52,18 @@ export class Battle{
   relay(k){const sc=this.sectors[k];return k===0?this.core:sc.obj;}
   linked(k){return k<=this.front;}
   goal(){ // where troops are ordered to be
-    const f=this.front;
+    const f=this.front;if(this.stance==='way'&&this.way)return this.way.s;
     if(this.stance==='advance'&&f<this.n)return (f+1)*SEC;
     return f*SEC+(f===0?11:7);
   }
   towerCost(k){return Math.round(TOWERS[k].cost*(1-this.m.towerCost)*(1+.06*Math.max(0,this.friends.filter(e=>e.cls==='tower').length-6))/5)*5;}
-  mkCost(e){return e.lvl>=3?0:Math.round(TOWERS[e.kind].cost*(1-this.m.towerCost)*BAL.mkCost[e.lvl]/5)*5;}
+  mkCost(e){ // price of the next field upgrade, for anything you own
+    if(e.lvl>=3)return 0;if(e.cls==='core')return [0,120,220][e.lvl];if(e.cls==='relay')return [0,70,130][e.lvl];if(e.cls==='extractor')return [0,50,95][e.lvl];
+    if(e.cls==='troop')return Math.round(TROOPS[e.kind].cost*[0,.6,1][e.lvl]/5)*5;
+    return Math.round(TOWERS[e.kind].cost*(1-this.m.towerCost)*BAL.mkCost[e.lvl]/5)*5;
+  }
   tstat(e){ // resolve a turret's live numbers
+    if(e.cls==='extractor'){const f=e.hp/e.maxhp;e.maxhp=320*(1+.4*(e.lvl-1));e.hp=e.maxhp*f;return;}
     const T=TOWERS[e.kind],l=this.m.lv[e.kind]||1,g=(1+BAL.lv*(l-1))*BAL.mk[e.lvl-1];
     e.dmg=T.dmg*g*(1+this.m.towerDmg);e.heal=T.heal?T.heal*g:0;e.rate=T.rate;e.range=T.range*(1+this.m.towerRange)*(1+.05*(e.lvl-1));
     const mh=T.hp*(1+BAL.lv*(l-1))*(1+.4*(e.lvl-1)),f=e.maxhp?e.hp/e.maxhp:1;e.maxhp=mh;e.hp=mh*f;
@@ -75,8 +80,19 @@ export class Battle{
     this.supply-=BAL.extCost;const e=this.struct(0,'extractor',p.ore,p.s,p.u,320,{r:1.4,sector:p.sector,pad:p,rise:0,store:0,cap:40});
     p.b=e;e.spent=BAL.extCost;this.emit('build',{e});return e;
   }
-  mark(e){const c=this.mkCost(e);if(!c||this.supply<c||!this.linked(e.sector))return false;this.supply-=c;e.spent+=c;e.lvl++;this.tstat(e);e.rise=.4;this.emit('build',{e,up:1});return true;}
+  mark(e){const c=this.mkCost(e);if(!c||this.supply<c||!this.linked(e.sector))return false;this.supply-=c;e.lvl++;
+    if(e.cls==='core'||e.cls==='relay'){const g=e.cls==='core'?1.3:1.5;e.maxhp*=g;e.hp=Math.min(e.maxhp,e.hp*g+e.maxhp*.35);this.emit('build',{e,up:1});return true;}
+    e.spent+=c;this.tstat(e);e.rise=.4;this.emit('build',{e,up:1});return true;}
   sell(e){this.supply+=Math.round(e.spent*.6*(e.hp/e.maxhp));e.pad.b=null;e.hp=0;e.gone=1;this.emit('sell',{e});}
+  /* ── squads: everyone who deployed together ── */
+  squadOf(e){return this.friends.filter(o=>o.sq===e.sq&&o.cls==='troop'&&o.hp>0);}
+  promote(e){const c=this.mkCost(e);if(!c||this.supply<c||this.over)return false;this.supply-=c;for(const o of this.squadOf(e)){o.lvl++;o.spent=(o.spent||0)+c/TROOPS[o.kind].count;o.maxhp*=1.4;o.hp=o.maxhp;o.dmg*=1.35;}this.emit('promote',{e});return true;}
+  refund(e){return this.squadOf(e).reduce((a,o)=>a+(TROOPS[o.kind].cost/TROOPS[o.kind].count+(o.spent||0))*.6*o.hp/o.maxhp,0);}
+  recall(e){const L=this.squadOf(e);this.supply=Math.min(999,this.supply+Math.round(this.refund(e)));for(const o of L){o.hp=0;o.gone=1;this.emit('sell',{e:o});}return true;}
+  /* ── waypoints: go there, fighting on the way, then hold ── */
+  clampWay(s,u){return {s:Math.max(4,Math.min(Math.min(this.n,this.front+1)*SEC+3,s)),u:Math.max(-8.5,Math.min(8.5,u))};}
+  order(st){this.stance=st;this.way=null;for(const e of this.friends)e.way=null;}
+  waypoint(s,u,who){const w=this.clampWay(s,u);if(who)for(const o of this.squadOf(who))o.way=w;else{this.order('way');this.way=w;}this.emit('way',w);return w;}
   rebuild(k){
     const sc=this.sectors[k];if(sc.state!=='ruin'||this.supply<BAL.rebuild||k>this.front+1)return false;
     this.supply-=BAL.rebuild;sc.state='deploy';sc.t=BAL.deployT;this.emit('beam',{s:sc.s,u:0,k});return true;
@@ -85,11 +101,11 @@ export class Battle{
     const T=TROOPS[k];if((this.cds[k]||0)>0||this.supply<T.cost||this.over)return false;
     this.supply-=T.cost;this.cds[k]=T.cd*(1-this.m.cd);this.squad(k,5,0);this.emit('deploy',{kind:k});return true;
   }
-  squad(k,s,drop){const T=TROOPS[k];for(let i=0;i<T.count;i++)this.troop(k,s-i*.8+R(),((i%2?1:-1)*(1.2+(i>>1)*1.5))+(R()-.5));}
-  drop(k){ // reserves arrive by pod, straight at the front
+  squad(k,s,u=0,way=null){const T=TROOPS[k];this.sqN++;for(let i=0;i<T.count;i++){const e=this.troop(k,s-i*.8+R(),u+((i%2?1:-1)*(1.2+(i>>1)*1.5))+(R()-.5));e.sq=this.sqN;e.way=way;}}
+  drop(k,at){ // reserves arrive by pod: at the front, or on a chosen spot, where they hold
     if(!(this.reserves[k]>0)||this.over)return false;
-    this.reserves[k]--;const s=this.front*SEC+(this.front?9:12),u=(R()-.5)*6;
-    this.pods.push({k,s,u,t:1.5});this.emit('pod',{s,u,t:1.5});return true;
+    this.reserves[k]--;const w=at&&this.clampWay(at.s,at.u),s=w?Math.min(w.s,this.front*SEC+16):this.front*SEC+(this.front?9:12),u=w?w.u:(R()-.5)*6;
+    this.pods.push({k,s,u,t:1.5,way:w});this.emit('pod',{s,u,t:1.5});return true;
   }
   orbital(s,u){
     if(this.abil.orbital>0||this.over)return false;
@@ -100,7 +116,7 @@ export class Battle{
   troop(k,s,u){
     const T=TROOPS[k],l=this.m.lv[k]||1,g=1+BAL.lv*(l-1);
     const e={id:ID++,side:0,cls:'troop',kind:k,s,u,hp:T.hp*g*(1+this.m.troopHp),dmg:T.dmg*g*(1+this.m.troopDmg),rate:T.rate,range:T.range,armor:(T.armor||0),
-      splash:T.splash,speed:T.speed*(1+this.m.troopSpeed),r:T.r,fly:T.fly,air:T.air,ground:1,fx:T.fx,cdT:R()*.4,ret:R()*.3,yaw:Math.PI,walk:R()*6,hit:0,recoil:0,slot:(R()-.5)*12,lag:R()*7,tgt:null};
+      splash:T.splash,speed:T.speed*(1+this.m.troopSpeed),r:T.r,fly:T.fly,air:T.air,ground:1,fx:T.fx,cdT:R()*.4,ret:R()*.3,yaw:Math.PI,walk:R()*6,hit:0,recoil:0,slot:(R()-.5)*12,lag:R()*7,tgt:null,lvl:1,way:null};
     e.maxhp=e.hp;this.friends.push(e);return e;
   }
   spawn(k,s,u,o){
@@ -128,13 +144,13 @@ export class Battle{
   step(dt){
     if(this.over){this.t+=dt;this.moveShots(dt);this.friends=this.friends.filter(e=>e.hp>0);this.foes=this.foes.filter(e=>e.hp>0);return;}
     this.t+=dt;const m=this.m;
-    this.supply=Math.min(999,this.supply+(BAL.regen+.12*(m.hq-1))*dt);
+    this.supply=Math.min(999,this.supply+(BAL.regen+.12*(m.hq-1)+.9*(this.core.lvl-1))*dt);
     for(const k in this.cds)if(this.cds[k]>0)this.cds[k]-=dt;
     for(const k in this.abil)if(this.abil[k]>0)this.abil[k]-=dt;
     if(this.over_t>0)this.over_t-=dt;
     this.waveT-=dt;
     if(this.waveT<=0){this.waveT=BAL.waveEvery;this.surge(this.waveSize(),Math.min(this.n,this.front+2),'wave');}
-    this.pods=this.pods.filter(p=>{p.t-=dt;if(p.t>0)return true;this.squad(p.k,p.s,1);this.blast(0,p.s,p.u,3.4,70*(1+BAL.lv*((m.lv[p.k]||1)-1)));this.emit('land',{s:p.s,u:p.u});return false;});
+    this.pods=this.pods.filter(p=>{p.t-=dt;if(p.t>0)return true;this.squad(p.k,p.s,p.u*.8,p.way);this.blast(0,p.s,p.u,3.4,70*(1+BAL.lv*((m.lv[p.k]||1)-1)));this.emit('land',{s:p.s,u:p.u});return false;});
     this.pending=this.pending.filter(p=>{p.t-=dt;if(p.t>0)return true;this.blast(0,p.s,p.u,5.6,340*(1+.12*(m.hq-1)));this.emit('strike',{s:p.s,u:p.u});return false;});
     this.stepSectors(dt);this.stepHaulers(dt);
     for(const e of this.friends)if(e.struct)this.stepStruct(e,dt);else if(e.cls==='troop')this.stepTroop(e,dt);
@@ -157,7 +173,7 @@ export class Battle{
   }
   stepHaulers(dt){
     const m=this.m,ex=this.friends.filter(e=>e.cls==='extractor'&&this.linked(e.sector));
-    for(const e of ex)e.store=Math.min(e.cap*(1+.25*e.sector),e.store+BAL.extRate*(1+BAL.extOut*e.sector)*(1+m.yield)*dt);
+    for(const e of ex)e.store=Math.min(e.cap*(1+.25*e.sector)*(1+.4*(e.lvl-1)),e.store+(1+.5*(e.lvl-1))*BAL.extRate*(1+BAL.extOut*e.sector)*(1+m.yield)*dt);
     for(const h of this.haulers){
       if(!h.e){h.wait-=dt;if(h.wait<=0&&ex.length){
           const free=ex.filter(e=>!this.haulers.some(o=>o!==h&&o.to===e));const pool=free.length?free:ex;
@@ -273,12 +289,12 @@ export class Battle{
     const near=this.fire(e,dt);e.moving=false;
     // field repairs beside any live relay
     if(e.hp<e.maxhp){const rs=this.front*SEC;if(Math.abs(e.s-rs)<9||e.s<10)e.hp=Math.min(e.maxhp,e.hp+e.maxhp*.035*dt);}
-    const g=this.goal(),adv=this.stance==='advance';
+    const w=e.way||(this.stance==='way'?this.way:null),g=w?w.s:this.goal(),adv=!w&&this.stance==='advance';
     if(near&&(adv||e.s<=g+4)){if(e.range<4||e.tgt.struct){const t=e.tgt,d=dist(e,t)-t.r;if(d>e.range*.85)this.walk(e,t.s,t.u,dt);}return;}
     if(!near&&adv||!near&&e.range<4){ // close with anything a little out of reach
       const t=this.find(e,e.range+(e.range<4?7:5),TROOPS[e.kind]);if(t&&(adv||t.s<g+6)){this.walk(e,t.s,t.u,dt);return;}
     }
-    const tg=adv?g:g-e.lag+(e.range<4?4:0),du=e.slot;
+    const tg=w?g-e.lag*.45+(e.range<4?2.5:0):adv?g:g-e.lag+(e.range<4?4:0),du=w?Math.max(-9,Math.min(9,w.u+e.slot*.42)):e.slot;
     if(Math.abs(tg-e.s)>1||Math.abs(du-e.u)>.8)this.walk(e,tg,du,dt);
   }
   stepFoe(e,dt){
